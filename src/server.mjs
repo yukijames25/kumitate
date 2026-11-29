@@ -10,6 +10,8 @@ import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { normalize, emptyDesign, lint, buildPrompt, parseResult, findDrift, STATUS, EXAMPLE } from './design.mjs';
 import { usageOf, addUsage } from './usage.mjs';
+import { exportFiles } from './export.mjs';
+import os from 'node:os';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -71,7 +73,7 @@ function summarizeTool(c) {
 }
 
 const MODELS = ['', 'opus', 'sonnet', 'haiku', 'fable'];
-function startRun({ mode, panelId, instruction, allowBash, model }) {
+function startRun({ mode, panelId, instruction, allowBash, model, guard = true }) {
   let design = loadDesign();
   const prompt = buildPrompt(design, { mode, panelId, instruction });
   const id = crypto.randomBytes(6).toString('hex');
@@ -85,10 +87,25 @@ function startRun({ mode, panelId, instruction, allowBash, model }) {
   const argv = [...claudeCmd.slice(1), '-p', '--output-format', 'stream-json', '--verbose',
     '--permission-mode', mode === 'check' ? 'default' : 'acceptEdits', '--allowedTools', tools, '--append-system-prompt', SYSTEM];
   if (model && MODELS.includes(model)) argv.push('--model', model);
-  emit(run, { type: 'start', mode, panelId, tools });
+  // 担当外への書き込みを、書く前に止める（Claude Code の PreToolUse フック）
+  const env = { ...process.env, KUMITATE_PROJECT: project, KUMITATE_ALLOWED: '[]', KUMITATE_FORBIDDEN: '[]' };
+  if (guard && mode !== 'check') {
+    if (panelId) {
+      const p = design.panels.find(x => x.id === panelId);
+      env.KUMITATE_ALLOWED = JSON.stringify(p.files);
+      env.KUMITATE_FORBIDDEN = JSON.stringify(design.panels.filter(x => x.id !== panelId).flatMap(x => x.files));
+    }
+    const settings = { hooks: { PreToolUse: [{ matcher: 'Write|Edit|MultiEdit|NotebookEdit',
+      hooks: [{ type: 'command', command: `"${process.execPath}" "${path.join(here, 'guard.mjs')}"` }] }] } };
+    const sp = path.join(os.tmpdir(), `kumitate-settings-${id}.json`);
+    fs.writeFileSync(sp, JSON.stringify(settings));
+    argv.push('--settings', sp);
+    run.settingsFile = sp;
+  }
+  emit(run, { type: 'start', mode, panelId, tools, guard: !!run.settingsFile });
   let proc;
   try {
-    proc = spawn(claudeCmd[0], argv, { cwd: project, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    proc = spawn(claudeCmd[0], argv, { cwd: project, env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
   } catch (e) {
     emit(run, { type: 'error', text: `Claude Code を起動できませんでした（${e.message}）。Claude Code が入っているか確かめてください。` });
     finish(run, design, null, before);
@@ -165,6 +182,7 @@ function finish(run, design, finalText, before) {
   }
   if (run.usage) design.usage = addUsage(design.usage, run.usage);
   saveDesign(design);
+  if (run.settingsFile) { try { fs.rmSync(run.settingsFile, { force: true }); } catch { /* ignore */ } }
   run.done = true;
   emit(run, { type: 'done', changed, drift, result, checks, design: loadDesign() });
   for (const res of run.clients) res.end();
@@ -214,6 +232,16 @@ export const server = http.createServer(async (req, res) => {
       const d = saveDesign(EXAMPLE);
       return send(res, 200, { design: d, lint: lint(d) });
     }
+    if (req.method === 'POST' && url.pathname === '/api/export') {
+      const b = await readBody(req);
+      const files = exportFiles(loadDesign(), b.format);
+      for (const [rel, text] of Object.entries(files)) {
+        const abs = path.join(project, rel);
+        fs.mkdirSync(path.dirname(abs), { recursive: true });
+        fs.writeFileSync(abs, text + '\n');
+      }
+      return send(res, 200, { files: Object.keys(files) });
+    }
     if (req.method === 'POST' && url.pathname === '/api/prompt') {
       const b = await readBody(req);
       return send(res, 200, { prompt: buildPrompt(loadDesign(), b) });
@@ -222,7 +250,7 @@ export const server = http.createServer(async (req, res) => {
       const b = await readBody(req);
       if (!['build', 'fix', 'all', 'check'].includes(b.mode)) return send(res, 400, { error: 'bad mode' });
       if ([...runs.values()].some(r => !r.done)) return send(res, 409, { error: '別の作業が動いています。終わってから押してください。' });
-      const run = startRun({ mode: b.mode, panelId: b.panelId || null, instruction: String(b.instruction || ''), allowBash: !!b.allowBash, model: String(b.model || '') });
+      const run = startRun({ mode: b.mode, panelId: b.panelId || null, instruction: String(b.instruction || ''), allowBash: !!b.allowBash, model: String(b.model || ''), guard: b.guard !== false });
       return send(res, 200, { id: run.id });
     }
     let m;

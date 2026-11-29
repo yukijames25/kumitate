@@ -6,6 +6,8 @@ import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { normalize, lint, buildPrompt, parseResult, findDrift, buildOrder, isConcrete, EXAMPLE } from '../src/design.mjs';
+import { decide } from '../src/guard.mjs';
+import { exportFiles } from '../src/export.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
@@ -62,6 +64,27 @@ console.log('2b. 代役テスト（大学生役）で直したこと');
   check('矢印の意味（呼ぶ側 → 呼ばれる側）を依頼文で説明する', /呼ぶ側・使う側 → 呼ばれる側/.test(buildPrompt(seminar, { mode: 'all' })));
 }
 
+
+console.log('2c. 担当外への書き込みを止める見張り役と、書き出し');
+{
+  const env = { KUMITATE_PROJECT: '/proj', KUMITATE_ALLOWED: JSON.stringify(['server.js']), KUMITATE_FORBIDDEN: JSON.stringify(['store.js']) };
+  const w = f => decide({ tool_name: 'Write', tool_input: { file_path: f }, cwd: '/proj' }, env);
+  check('担当のファイルは書ける', w('/proj/server.js').ok);
+  check('ほかの部品のファイルは止める（理由を返す）', !w('/proj/store.js').ok && /ほかの部品の担当/.test(w('/proj/store.js').reason));
+  check('どの部品でもないファイルも、担当が決まっていれば止める', !w('/proj/README.md').ok);
+  check('テストのファイルは書ける', w('/proj/tests/server.test.js').ok);
+  check('プロジェクトの外は止める', !w('/etc/passwd').ok && !w('/proj/../x.js').ok);
+  check('構成図（kumitate.json）は書かせない', !w('/proj/kumitate.json').ok);
+  check('読むだけの道具は止めない', decide({ tool_name: 'Read', tool_input: { file_path: '/etc/x' } }, env).ok);
+  const free = decide({ tool_name: 'Edit', tool_input: { file_path: '/proj/new.js' }, cwd: '/proj' }, { KUMITATE_PROJECT: '/proj', KUMITATE_ALLOWED: '[]', KUMITATE_FORBIDDEN: '["store.js"]' });
+  check('担当が未定なら、ほかの部品のもの以外は書ける', free.ok);
+  const doc = exportFiles(EXAMPLE, 'doc')['docs/design.md'];
+  check('設計書に部品・つながり・作る順が入る', /## 3\. 部品/.test(doc) && /\| 画面 \| API サーバ \| fetch/.test(doc) && /1\. 保存/.test(doc));
+  const kiro = exportFiles(EXAMPLE, 'kiro');
+  check('Kiro 形式は requirements / design / tasks の3つ', Object.keys(kiro).length === 3 && Object.keys(kiro).every(k => k.startsWith('.kiro/specs/')));
+  check('Spec Kit 形式は specs/001-*/spec.md など', Object.keys(exportFiles(EXAMPLE, 'speckit')).some(k => /^specs\/001-.*\/spec\.md$/.test(k)));
+}
+
 console.log('3. サーバ（偽の Claude Code で）');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kumitate-'));
 const TOKEN = 'a'.repeat(32);
@@ -112,6 +135,9 @@ await withServer('ok', async () => {
   check('使ったトークンを部品と全体に記録する', p2.lastRun.usage?.output === 800 && done.design.usage?.runs === 1 && done.design.usage?.cacheRead === 9000, JSON.stringify(done.design.usage));
   const fa = JSON.parse(fs.readFileSync(ARGS, 'utf8'));
   check('依頼文は標準入力で渡し、編集の権限は acceptEdits・Bash なし', fa.argv.includes('-p') && fa.argv.includes('acceptEdits') && !fa.argv.join(' ').includes('Bash') && /変更してよいのは/.test(fa.prompt));
+  check('見張り役（フック）の設定を --settings で渡す', fa.argv.includes('--settings'));
+  const exp = await req('POST', '/api/export', { format: 'doc' });
+  check('画面から設計書を書き出せる', exp.json.files[0] === 'docs/design.md' && fs.existsSync(path.join(tmp, 'docs', 'design.md')));
   const run2 = await req('POST', '/api/run', { mode: 'build', panelId: 'P1', allowBash: true, model: 'fable' });
   await events(run2.json.id);
   const fa2 = JSON.parse(fs.readFileSync(ARGS, 'utf8'));

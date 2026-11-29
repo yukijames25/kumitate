@@ -1,0 +1,48 @@
+{
+  "cond": "B",
+  "rep": "1",
+  "model": "default",
+  "at": "2026-11-29T05:15:16.580Z",
+  "total": {
+    "input": 25,
+    "cacheWrite": 34385,
+    "cacheRead": 716729,
+    "output": 16541,
+    "turns": 15,
+    "costUsd": 0.9869207499999999,
+    "seconds": 197.026,
+    "allTokens": 767680
+  },
+  "acceptance": {
+    "passed": 10,
+    "total": 10,
+    "failed": []
+  },
+  "repaired": false,
+  "steps": [
+    {
+      "step": "build all",
+      "usage": {
+        "input": 15,
+        "cacheWrite": 31589,
+        "cacheRead": 445528,
+        "output": 14470,
+        "turns": 10,
+        "costUsd": 0.78202025
+      },
+      "seconds": 162
+    },
+    {
+      "step": "fix",
+      "usage": {
+        "input": 10,
+        "cacheWrite": 2796,
+        "cacheRead": 271201,
+        "output": 2071,
+        "turns": 5,
+        "costUsd": 0.20490049999999999
+      },
+      "seconds": 35
+    }
+  ]
+}

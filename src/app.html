@@ -67,6 +67,8 @@
   <button id="checkAll">図どおりか確かめる</button>
   <button id="buildAll" class="ai">全体を AI で作る</button>
   <label class="chk">モデル <select id="model"><option value="">いつもの</option><option value="fable">Fable</option><option value="opus">Opus</option><option value="sonnet">Sonnet</option><option value="haiku">Haiku</option></select></label>
+  <label class="chk"><input type="checkbox" id="guard" checked> 担当外への書き込みを止める</label>
+  <label class="chk">書き出す <select id="exportFmt"><option value="">選ぶ…</option><option value="doc">設計書（docs/design.md）</option><option value="kiro">Kiro 形式</option><option value="speckit">Spec Kit 形式</option></select></label>
   <label class="chk"><input type="checkbox" id="allowBash"> AI がテストなどのコマンドを実行してよい</label>
   <span id="saved"></span>
 </header>
@@ -317,6 +319,7 @@
     clearTimeout(saveTimer);
     req.allowBash = document.getElementById('allowBash').checked;
     req.model = document.getElementById('model').value;
+    req.guard = document.getElementById('guard').checked;
     api('PUT', '/api/design', design).then(function () { return api('POST', '/api/run', req); }).then(function (r) {
       running = r.id; logEl.innerHTML = '';
       var what = req.mode === 'all' ? '全体を作る' : req.mode === 'check' ? '図どおりか確かめる（読むだけ）' : (req.mode === 'fix' ? '直す：' : '作る：') + panelById(req.panelId).name;
@@ -327,7 +330,8 @@
       var es = new EventSource('/api/run/' + r.id + '/events?t=' + TOKEN);
       es.onmessage = function (m) {
         var ev = JSON.parse(m.data);
-        if (ev.type === 'text') log('t', ev.text);
+        if (ev.type === 'start' && ev.guard) log('muted', '（担当外への書き込みは止めます）');
+        else if (ev.type === 'text') log('t', ev.text);
         else if (ev.type === 'tool') log('tool', '  ⚙ ' + ev.text);
         else if (ev.type === 'error') log('err', '✖ ' + ev.text);
         else if (ev.type === 'result') { log(ev.ok ? 'ok' : 'err', ev.ok ? '✔ AI の作業が終わりました（やりとり ' + (ev.turns || '?') + ' 回）' : '✖ AI の作業が失敗しました'); if (ev.usage) log('muted', '使ったトークン：' + fmtUsage(ev.usage)); }
@@ -343,6 +347,13 @@
       es.onerror = function () { if (running) { es.close(); running = null; log('err', '接続が切れました。画面を再読み込みしてください。'); renderSide(); } };
     }).catch(function (e) { log('err', '✖ ' + e.message); });
   }
+  document.getElementById('exportFmt').onchange = function (e) {
+    var f = e.target.value; if (!f) return;
+    clearTimeout(saveTimer);
+    api('PUT', '/api/design', design).then(function () { return api('POST', '/api/export', { format: f }); })
+      .then(function (r) { log('ok', '✔ 書き出しました：' + r.files.join('、')); e.target.value = ''; })
+      .catch(function (err) { log('err', '✖ ' + err.message); e.target.value = ''; });
+  };
   document.getElementById('buildAll').onclick = function () { if (confirm('構成図どおりに、アプリ全体を AI に作らせます。')) runAI({ mode: 'all' }); };
   document.getElementById('checkAll').onclick = function () { runAI({ mode: 'check' }); };
   document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && running) { api('POST', '/api/run/' + running + '/stop'); log('muted', '止めています…'); } });
