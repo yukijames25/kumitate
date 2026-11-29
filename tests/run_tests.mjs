@@ -5,7 +5,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { normalize, lint, buildPrompt, parseResult, findDrift, buildOrder, EXAMPLE } from '../src/design.mjs';
+import { normalize, lint, buildPrompt, parseResult, findDrift, buildOrder, isConcrete, EXAMPLE } from '../src/design.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
@@ -25,7 +25,7 @@ console.log('1. 設計図の扱い');
   const is = lint(d);
   check('同じファイルを2つの部品が持つと警告', is.some(i => /両方/.test(i.text)));
   check('プロジェクトの外を指すファイルはエラー', is.some(i => i.level === 'error'));
-  check('役割が空なら警告、渡すものが空なら知らせる', is.some(i => /役割が空/.test(i.text)) && is.some(i => /何を渡すか/.test(i.text)));
+  check('役割が空なら警告、渡すものが空なら知らせる', is.some(i => /役割が空/.test(i.text)) && is.some(i => /約束（何を呼ぶ・渡すか）が書かれていません/.test(i.text)));
   check('作る順は矢印の元から', buildOrder(EXAMPLE).join(',') === 'P1,P2,P3');
 }
 
@@ -33,7 +33,8 @@ console.log('2. Claude Code に渡す依頼文');
 {
   const p = buildPrompt(EXAMPLE, { mode: 'build', panelId: 'P2' });
   check('全体の構成（3部品・2つながり）を含む', /\[P1\] 画面/.test(p) && /\[P3\] 保存/.test(p) && /P1\] 画面 → \[P2\] API サーバ: fetch/.test(p));
-  check('この部品の約束（受け取る・渡す）を含む', /\[P1\] 画面 から受け取る: fetch/.test(p) && /\[P3\] 保存 へ渡す: load\(\) \/ save/.test(p));
+  check('この部品の約束（呼ばれる・呼ぶ）を含む', /\[P1\] 画面 から呼ばれる・使われる: fetch/.test(p) && /\[P3\] 保存 を呼ぶ・使う: load\(\) \/ save/.test(p));
+  check('ほかの部品は読んで合わせてよいと伝える', /読んで合わせてよいが、変更はしない/.test(p));
   check('変更してよいファイルを限る', /変更してよいのは、この部品のファイル（server\.js）だけ/.test(p));
   check('結果の報告の形を指定する', /KUMITATE_RESULT/.test(p));
   const f = buildPrompt(EXAMPLE, { mode: 'fix', panelId: 'P1', instruction: '完了を灰色に' });
@@ -45,6 +46,20 @@ console.log('2. Claude Code に渡す依頼文');
   check('壊れた報告でも落ちない', parseResult('KUMITATE_RESULT {broken').result === null);
   const dr = findDrift(EXAMPLE, 'P2', ['server.js', 'store.js', 'tests/server.test.js', 'README.md']);
   check('担当外の変更を見つける（テストは許す）', dr.length === 2 && dr.some(x => x.owner === '保存') && dr.some(x => x.file === 'README.md'));
+}
+
+
+console.log('2b. 代役テスト（大学生役）で直したこと');
+{
+  check('あいまいな約束を見分ける', !isConcrete('読み書きする') && !isConcrete('本の情報を送る') && isConcrete('GET /api/books → Book[]') && isConcrete('save(books)') && isConcrete('fetch で JSON（{id, text, done}）'));
+  const seminar = normalize({ title: 'ゼミ文庫', panels: [{ id: 'P1', name: '一覧', role: 'x', files: ['a.js'] }, { id: 'P3', name: 'サーバ', role: 'x', files: ['s.js'] }, { id: 'P5', name: '保存', role: 'x', files: ['d.js'] }],
+    links: [{ from: 'P1', to: 'P3', label: '本の一覧をもらう' }, { from: 'P3', to: 'P5', label: '読み書きする' }] });
+  const li = lint(seminar);
+  check('あいまいな約束を点検で知らせる', li.filter(i => /あいまい/.test(i.text)).length === 2);
+  check('共通の約束が空なら知らせる', li.some(i => /共通の約束/.test(i.text)));
+  seminar.shared = 'Book = {id, title, borrower}';
+  check('共通の約束は依頼文に入る', /共通の約束[\s\S]*Book = \{id, title, borrower\}/.test(buildPrompt(seminar, { mode: 'build', panelId: 'P3' })));
+  check('矢印の意味（呼ぶ側 → 呼ばれる側）を依頼文で説明する', /呼ぶ側・使う側 → 呼ばれる側/.test(buildPrompt(seminar, { mode: 'all' })));
 }
 
 console.log('3. サーバ（偽の Claude Code で）');

@@ -64,7 +64,7 @@
   <input id="stack" placeholder="使う技術（例：Python、React）">
   <button id="addPanel">＋ 部品</button>
   <button id="loadExample">例を読み込む</button>
-  <button id="checkAll">設計とコードを照らす</button>
+  <button id="checkAll">図どおりか確かめる</button>
   <button id="buildAll" class="ai">全体を AI で作る</button>
   <label class="chk">モデル <select id="model"><option value="">いつもの</option><option value="fable">Fable</option><option value="opus">Opus</option><option value="sonnet">Sonnet</option><option value="haiku">Haiku</option></select></label>
   <label class="chk"><input type="checkbox" id="allowBash"> AI がテストなどのコマンドを実行してよい</label>
@@ -231,10 +231,14 @@
     var busy = !!running;
     ['buildAll', 'checkAll'].forEach(function (id) { document.getElementById(id).disabled = busy || !design.panels.length; });
     if (!sel) {
-      side.innerHTML = '<h2>構成図の点検</h2><p class="hint">部品をクリックすると、ここで役割・ファイルを書き、AI に作らせたり直させたりできます。矢印のラベルは、部品どうしの「約束」（受け渡すもの）として AI に伝わります。</p>' +
+      side.innerHTML = '<h2>共通の約束</h2><p class="hint">すべての部品が合わせるデータの形・API の一覧です（例：Book = {id, title, author, borrower, dueDate}、GET /api/books → Book[]）。</p>' +
+        '<textarea id="f-shared" style="min-height:110px" placeholder="Book = {id, title, author, borrower, dueDate}&#10;GET /api/books → Book[]&#10;POST /api/loans {bookId, borrower} → Book">' + esc(design.shared || '') + '</textarea>' +
+        '<h2 style="margin-top:14px">構成図の点検</h2><p class="hint">矢印は「呼ぶ側・使う側 → 呼ばれる側」です。ラベルにはその約束（URL・関数名・データの形）を書きます。部品をクリックすると、役割・ファイルを書き、AI に作らせたり直させたりできます。</p>' +
+        '<div class="hint"><b>おすすめの作る順：</b>' + esc(orderText()) + '（呼ばれる側から作ると、呼ぶ側が実物に合わせられます）</div>' +
         (issues.length ? issues.map(function (i) { return '<div class="issue ' + i.level + '">' + esc(i.text) + '</div>'; }).join('') : '<div class="issue info">気になる点はありません。</div>') +
         '<label>依頼文の見本（全体を作るとき）</label><div class="row"><button id="showPromptAll">見る</button></div><div id="promptBox" hidden></div>';
       document.getElementById('showPromptAll').onclick = function () { showPrompt({ mode: 'all' }); };
+      document.getElementById('f-shared').oninput = function (e) { design.shared = e.target.value; changed(); };
       return;
     }
     if (sel.type === 'link') {
@@ -277,6 +281,18 @@
     document.getElementById('showPrompt').onclick = function () { showPrompt({ mode: 'build', panelId: p.id }); };
     document.getElementById('del').onclick = removeSelected;
   }
+  function orderText() {
+    // 呼ばれる側（矢印の先）から作る順
+    var ids = design.panels.map(function (p) { return p.id; }), done = [], guard = 0;
+    while (done.length < ids.length && guard++ < 100) {
+      ids.forEach(function (id) {
+        if (done.indexOf(id) >= 0) return;
+        var callees = design.links.filter(function (l) { return l.from === id; }).map(function (l) { return l.to; });
+        if (callees.every(function (c) { return done.indexOf(c) >= 0; }) || guard > 50) done.push(id);
+      });
+    }
+    return done.map(function (id) { return panelById(id).name; }).join(' → ') || '（部品がありません）';
+  }
   function refreshPanel(p) {
     var n = canvas.querySelector('.panel[data-id="' + p.id + '"]'); if (!n) return;
     n.querySelector('.hd b').textContent = p.name;
@@ -298,7 +314,7 @@
     req.model = document.getElementById('model').value;
     api('PUT', '/api/design', design).then(function () { return api('POST', '/api/run', req); }).then(function (r) {
       running = r.id; logEl.innerHTML = '';
-      var what = req.mode === 'all' ? '全体を作る' : req.mode === 'check' ? '設計とコードを照らす（読むだけ）' : (req.mode === 'fix' ? '直す：' : '作る：') + panelById(req.panelId).name;
+      var what = req.mode === 'all' ? '全体を作る' : req.mode === 'check' ? '図どおりか確かめる（読むだけ）' : (req.mode === 'fix' ? '直す：' : '作る：') + panelById(req.panelId).name;
       log('muted', '▶ ' + what + '　（止める：Esc）');
       if (req.panelId) { panelById(req.panelId).status = 'running'; }
       if (req.mode === 'all') design.panels.forEach(function (p) { p.status = 'running'; });
@@ -309,7 +325,7 @@
         if (ev.type === 'text') log('t', ev.text);
         else if (ev.type === 'tool') log('tool', '  ⚙ ' + ev.text);
         else if (ev.type === 'error') log('err', '✖ ' + ev.text);
-        else if (ev.type === 'result') log(ev.ok ? 'ok' : 'err', ev.ok ? '✔ AI の作業が終わりました（' + (ev.turns || '?') + ' 手）' : '✖ AI の作業が失敗しました');
+        else if (ev.type === 'result') log(ev.ok ? 'ok' : 'err', ev.ok ? '✔ AI の作業が終わりました（やりとり ' + (ev.turns || '?') + ' 回）' : '✖ AI の作業が失敗しました');
         else if (ev.type === 'done') {
           es.close(); running = null; design = ev.design;
           if (ev.result && ev.result.notes) log('t', '📝 ' + ev.result.notes);

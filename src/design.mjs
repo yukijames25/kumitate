@@ -10,7 +10,7 @@ export const STATUS = {
 };
 
 export function emptyDesign(title = '新しいアプリ') {
-  return { version: 1, title, summary: '', stack: '', panels: [], links: [] };
+  return { version: 1, title, summary: '', stack: '', shared: '', panels: [], links: [] };
 }
 
 let counter = 0;
@@ -26,6 +26,7 @@ export function normalize(d) {
   const out = emptyDesign(d?.title || '新しいアプリ');
   out.summary = String(d?.summary || '');
   out.stack = String(d?.stack || '');
+  out.shared = String(d?.shared || '');
   const ids = new Set();
   for (const p of Array.isArray(d?.panels) ? d.panels : []) {
     if (!p || !p.id || ids.has(p.id)) continue;
@@ -65,10 +66,12 @@ export function lint(d) {
       issues.push({ panel: p.id, level: 'error', text: `「${p.name}」のファイルにプロジェクトの外を指す場所があります` });
     }
   }
-  for (const l of d.links) if (!l.label.trim()) {
+  for (const l of d.links) {
     const a = d.panels.find(p => p.id === l.from), b = d.panels.find(p => p.id === l.to);
-    issues.push({ link: l.id, level: 'info', text: `「${a?.name}」→「${b?.name}」で何を渡すかが書かれていません` });
+    if (!l.label.trim()) issues.push({ link: l.id, level: 'warn', text: `「${a?.name}」→「${b?.name}」の約束（何を呼ぶ・渡すか）が書かれていません` });
+    else if (!isConcrete(l.label)) issues.push({ link: l.id, level: 'warn', text: `「${a?.name}」→「${b?.name}」の約束「${l.label}」があいまいです。URL・関数名・データの形（例：GET /api/books → [{id, title}]、save(books)）を書くと、部品どうしの食い違いを防げます` });
   }
+  if (d.panels.length >= 3 && !d.shared.trim()) issues.push({ level: 'info', text: '「共通の約束」（データの形・API の一覧）が空です。部品をばらばらに作るときは、ここに書くと名前の食い違いを防げます' });
   return issues;
 }
 
@@ -77,14 +80,20 @@ function panelLine(d, p) {
   return `- [${p.id}] ${p.name}\n  役割: ${p.role || '（未記入）'}\n  ファイル: ${files}${p.notes ? `\n  メモ: ${p.notes}` : ''}`;
 }
 
+/** 約束が具体的か（URL・関数呼び出し・データの形・英字の名前のどれかを含むか） */
+export function isConcrete(label) {
+  return /\/[a-z]|[A-Za-z_]\w*\s*\(|[{[]|[A-Za-z_]{3,}|=>|→\s*\S/.test(String(label));
+}
+
 export function overview(d) {
   const lines = [];
   lines.push(`# 全体の設計（利用者が kumitate で描いた構成図）`);
   lines.push(`アプリ: ${d.title}${d.summary ? ` — ${d.summary}` : ''}`);
   if (d.stack) lines.push(`使う技術: ${d.stack}`);
+  if (d.shared.trim()) lines.push('', '## 共通の約束（データの形・API。すべての部品がこれに合わせる）', d.shared.trim());
   lines.push('', '## 部品');
   for (const p of d.panels) lines.push(panelLine(d, p));
-  lines.push('', '## つながり（矢印の向きに、ラベルのものを渡す・呼ぶ）');
+  lines.push('', '## つながり（矢印は 呼ぶ側・使う側 → 呼ばれる側・使われる側。ラベルはその約束）');
   if (!d.links.length) lines.push('- （なし）');
   for (const l of d.links) {
     const a = d.panels.find(p => p.id === l.from), b = d.panels.find(p => p.id === l.to);
@@ -122,18 +131,19 @@ export function buildPrompt(d, { mode, panelId, instruction = '' }) {
     const p = d.panels.find(x => x.id === panelId);
     if (!p) throw new Error('unknown panel ' + panelId);
     const ins = d.links.filter(l => l.to === p.id).map(l => {
-      const a = d.panels.find(x => x.id === l.from); return `- [${a.id}] ${a.name} から受け取る: ${l.label || '（未記入）'}`;
+      const a = d.panels.find(x => x.id === l.from); return `- [${a.id}] ${a.name} から呼ばれる・使われる: ${l.label || '（未記入。約束を決めて notes に書く）'}`;
     });
     const outs = d.links.filter(l => l.from === p.id).map(l => {
-      const b = d.panels.find(x => x.id === l.to); return `- [${b.id}] ${b.name} へ渡す: ${l.label || '（未記入）'}`;
+      const b = d.panels.find(x => x.id === l.to); return `- [${b.id}] ${b.name} を呼ぶ・使う: ${l.label || '（未記入。約束を決めて notes に書く）'}`;
     });
     parts.push('# 今回の仕事', mode === 'fix'
       ? `部品 [${p.id}] ${p.name} を、次の指示どおりに直してください。\n指示: ${instruction || '（指示なし）'}`
       : `部品 [${p.id}] ${p.name} を作ってください。${instruction ? `\n利用者からの追加の指示: ${instruction}` : ''}`);
-    parts.push('', '## この部品の約束（つながり）', ...(ins.length ? ins : ['- 受け取るもの: なし']), ...(outs.length ? outs : ['- 渡すもの: なし']));
+    parts.push('', '## この部品の約束（つながり）', ...(ins.length ? ins : ['- この部品を呼ぶ部品: なし']), ...(outs.length ? outs : ['- この部品が呼ぶ部品: なし']));
     parts.push('', '## 守ること',
       `- 変更してよいのは、この部品のファイル（${p.files.length ? p.files.join(', ') : 'まだ決まっていないので、あなたが決める'}）だけ`,
-      '- ほかの部品のファイルは変更しない。つながりのために必要な変更があれば、変更せずに notes に書く',
+      '- ほかの部品のファイルは読んで合わせてよいが、変更はしない。つながりのために必要な変更があれば、変更せずに notes に書く',
+      '- 約束があいまいなときは、共通の約束 → すでにある相手の部品のコード の順に合わせる。どちらもなければ、決めた形を notes に書く',
       '- つながりの約束（名前・形）を守る。相手の部品がまだなければ、約束どおりの形を前提に書く',
       '- 可能ならテストを書いて動かす');
   }
