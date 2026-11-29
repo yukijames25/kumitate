@@ -231,7 +231,8 @@
     var busy = !!running;
     ['buildAll', 'checkAll'].forEach(function (id) { document.getElementById(id).disabled = busy || !design.panels.length; });
     if (!sel) {
-      side.innerHTML = '<h2>共通の約束</h2><p class="hint">すべての部品が合わせるデータの形・API の一覧です（例：Book = {id, title, author, borrower, dueDate}、GET /api/books → Book[]）。</p>' +
+      var tu = design.usage ? '<div class="last"><b>これまでに AI が使ったトークン</b>（' + design.usage.runs + ' 回）<br>' + fmtUsage(design.usage) + '</div>' : '';
+      side.innerHTML = tu + '<h2>共通の約束</h2><p class="hint">すべての部品が合わせるデータの形・API の一覧です（例：Book = {id, title, author, borrower, dueDate}、GET /api/books → Book[]）。</p>' +
         '<textarea id="f-shared" style="min-height:110px" placeholder="Book = {id, title, author, borrower, dueDate}&#10;GET /api/books → Book[]&#10;POST /api/loans {bookId, borrower} → Book">' + esc(design.shared || '') + '</textarea>' +
         '<h2 style="margin-top:14px">構成図の点検</h2><p class="hint">矢印は「呼ぶ側・使う側 → 呼ばれる側」です。ラベルにはその約束（URL・関数名・データの形）を書きます。部品をクリックすると、役割・ファイルを書き、AI に作らせたり直させたりできます。</p>' +
         '<div class="hint"><b>おすすめの作る順：</b>' + esc(orderText()) + '（呼ばれる側から作ると、呼ぶ側が実物に合わせられます）</div>' +
@@ -256,7 +257,7 @@
     var ins = design.links.filter(function (x) { return x.to === p.id; }).map(function (x) { return '← ' + esc(panelById(x.from).name) + '：' + esc(x.label || '（未記入）'); });
     var outs = design.links.filter(function (x) { return x.from === p.id; }).map(function (x) { return '→ ' + esc(panelById(x.to).name) + '：' + esc(x.label || '（未記入）'); });
     var last = p.lastRun ? '<div class="last"><b>前回の AI の作業</b>（' + esc(new Date(p.lastRun.at).toLocaleString('ja-JP')) + '）<br>' + esc(p.lastRun.notes || '') +
-      (p.lastRun.files && p.lastRun.files.length ? '<br>変えたファイル：' + p.lastRun.files.map(esc).join('、') : '') +
+      (p.lastRun.usage ? '<br>使ったトークン：' + fmtUsage(p.lastRun.usage) : '') + (p.lastRun.files && p.lastRun.files.length ? '<br>変えたファイル：' + p.lastRun.files.map(esc).join('、') : '') +
       (p.lastRun.drift && p.lastRun.drift.length ? p.lastRun.drift.map(function (d) { return '<br><span class="drift">⚠ ' + esc(d.text) + '</span>'; }).join('') : '') + '</div>' : '';
     side.innerHTML = '<h2>部品 ' + esc(p.id) + ' <span class="badge" style="background:var(--' + p.status + ')">' + STATUS[p.status] + '</span></h2>' +
       '<label>名前</label><input id="f-name" value="' + esc(p.name) + '">' +
@@ -307,6 +308,10 @@
   }
 
   // ---------- AI ----------
+  function fmtUsage(u) {
+    var total = (u.input || 0) + (u.cacheWrite || 0) + (u.cacheRead || 0) + (u.output || 0);
+    return total.toLocaleString() + '（入力 ' + (u.input || 0).toLocaleString() + '・キャッシュ書き込み ' + (u.cacheWrite || 0).toLocaleString() + '・キャッシュ読み込み ' + (u.cacheRead || 0).toLocaleString() + '・出力 ' + (u.output || 0).toLocaleString() + '）';
+  }
   function log(cls, text) { var d = el('div', { class: cls }); d.textContent = text; logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight; }
   function runAI(req) {
     clearTimeout(saveTimer);
@@ -325,7 +330,7 @@
         if (ev.type === 'text') log('t', ev.text);
         else if (ev.type === 'tool') log('tool', '  ⚙ ' + ev.text);
         else if (ev.type === 'error') log('err', '✖ ' + ev.text);
-        else if (ev.type === 'result') log(ev.ok ? 'ok' : 'err', ev.ok ? '✔ AI の作業が終わりました（やりとり ' + (ev.turns || '?') + ' 回）' : '✖ AI の作業が失敗しました');
+        else if (ev.type === 'result') { log(ev.ok ? 'ok' : 'err', ev.ok ? '✔ AI の作業が終わりました（やりとり ' + (ev.turns || '?') + ' 回）' : '✖ AI の作業が失敗しました'); if (ev.usage) log('muted', '使ったトークン：' + fmtUsage(ev.usage)); }
         else if (ev.type === 'done') {
           es.close(); running = null; design = ev.design;
           if (ev.result && ev.result.notes) log('t', '📝 ' + ev.result.notes);

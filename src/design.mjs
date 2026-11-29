@@ -27,6 +27,7 @@ export function normalize(d) {
   out.summary = String(d?.summary || '');
   out.stack = String(d?.stack || '');
   out.shared = String(d?.shared || '');
+  if (d?.usage && typeof d.usage === 'object') out.usage = d.usage;
   const ids = new Set();
   for (const p of Array.isArray(d?.panels) ? d.panels : []) {
     if (!p || !p.id || ids.has(p.id)) continue;

@@ -42,5 +42,6 @@ process.stdin.on('end', () => {
   }
   out({ type: 'assistant', message: { content: [{ type: 'text', text: '作りました。' }] } });
   const tail = mode === 'silent' ? '' : `\nKUMITATE_RESULT ${JSON.stringify({ files, status: 'done', notes: 'テストも通りました' })}`;
-  out({ type: 'result', subtype: 'success', is_error: false, result: '作りました。' + tail, num_turns: 4, total_cost_usd: 0 });
+  out({ type: 'result', subtype: 'success', is_error: false, result: '作りました。' + tail, num_turns: 4, total_cost_usd: 0.01,
+    usage: { input_tokens: 1200, cache_creation_input_tokens: 3000, cache_read_input_tokens: 9000, output_tokens: 800 } });
 });

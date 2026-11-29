@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { normalize, emptyDesign, lint, buildPrompt, parseResult, findDrift, STATUS, EXAMPLE } from './design.mjs';
+import { usageOf, addUsage } from './usage.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -111,7 +112,8 @@ function startRun({ mode, panelId, instruction, allowBash, model }) {
       } else if (e.type === 'result') {
         finalText = String(e.result || '');
         if (/Not logged in|Please run \/login|Invalid API key/i.test(finalText)) loginProblem = true;
-        emit(run, { type: 'result', ok: !e.is_error && !loginProblem, turns: e.num_turns, cost: e.total_cost_usd });
+        run.usage = usageOf(e);
+        emit(run, { type: 'result', ok: !e.is_error && !loginProblem, turns: e.num_turns, cost: e.total_cost_usd, usage: run.usage });
       }
     }
   });
@@ -149,7 +151,7 @@ function finish(run, design, finalText, before) {
         p.files = result.files.map(f => f.replace(/\\/g, '/').replace(/^\.\//, '')).filter(f => !others.has(f));
       }
       p.status = finalText == null ? 'todo' : drift.length ? 'drift' : result?.status === 'done' ? 'done' : 'needsFix';
-      p.lastRun = { at: now, mode: run.mode, notes: result?.notes || (finalText == null ? '実行できませんでした' : '結果の報告がありませんでした'), files: changed, drift };
+      p.lastRun = { at: now, mode: run.mode, usage: run.usage || null, notes: result?.notes || (finalText == null ? '実行できませんでした' : '結果の報告がありませんでした'), files: changed, drift };
     }
   } else if (run.mode === 'all') {
     for (const p of design.panels) {
@@ -161,6 +163,7 @@ function finish(run, design, finalText, before) {
     drift = changed.filter(f => !owned.has(f) && !/(^|\/)(tests?|__tests__)\//.test(f) && !/\.(test|spec)\.[a-z]+$/.test(f))
       .map(f => ({ file: f, text: `どの部品にも入っていないファイル ${f} を作りました（設計図に足すか確かめてください）` }));
   }
+  if (run.usage) design.usage = addUsage(design.usage, run.usage);
   saveDesign(design);
   run.done = true;
   emit(run, { type: 'done', changed, drift, result, checks, design: loadDesign() });

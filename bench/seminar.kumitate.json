@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "title": "ゼミ文庫",
+  "summary": "ゼミの本を誰が借りているかを記録する小さな Web アプリ",
+  "stack": "Node.js（標準ライブラリだけ。npm のパッケージは使わない）、ブラウザの素の HTML と JavaScript",
+  "shared": "Book = {id: string, title: string, author: string, borrower: string | null, dueDate: string | null}（dueDate は YYYY-MM-DD）\nGET /api/books → Book[]\nPOST /api/books {title, author} → 201 Book\nPOST /api/loans {bookId, borrower} → 200 Book（dueDate は今日から14日後）。貸出中なら 409 {error}\nPOST /api/returns {bookId} → 200 Book（borrower と dueDate を null に）\nサーバは環境変数 PORT（なければ 3000）で待ち受け、public/ のファイルを配る\nデータは環境変数 DATA_FILE（なければ data/books.json）に JSON で保存する",
+  "panels": [
+    { "id": "P1", "name": "本の一覧画面", "role": "本の一覧を表示する。貸出中かどうか・借りている人・返却期限が分かる。借りる（名前を入力）・返すボタンがある", "files": ["public/index.html", "public/app.js"], "notes": "スマホでも見られるように", "x": 40, "y": 60 },
+    { "id": "P2", "name": "本の登録画面", "role": "新しい本（タイトルと著者）を登録する", "files": ["public/add.html"], "notes": "", "x": 40, "y": 320 },
+    { "id": "P3", "name": "サーバ", "role": "共通の約束の API を提供し、public/ を配る。貸し借りの判断はルールの部品に任せる", "files": ["server.js"], "notes": "", "x": 480, "y": 180 },
+    { "id": "P4", "name": "貸し借りのルール", "role": "貸出中の本は借りられない。返却期限は貸出日から14日後", "files": ["rules.js"], "notes": "", "x": 480, "y": 420 },
+    { "id": "P5", "name": "データ保存", "role": "本の一覧を DATA_FILE に JSON で読み書きする", "files": ["store.js"], "notes": "", "x": 920, "y": 180 }
+  ],
+  "links": [
+    { "from": "P1", "to": "P3", "label": "GET /api/books → Book[]、POST /api/loans {bookId, borrower}、POST /api/returns {bookId}" },
+    { "from": "P2", "to": "P3", "label": "POST /api/books {title, author} → Book" },
+    { "from": "P3", "to": "P4", "label": "canBorrow(book) → boolean、dueDateFrom(date) → 'YYYY-MM-DD'（rules.js の module.exports）" },
+    { "from": "P3", "to": "P5", "label": "load() → Book[]、save(books)（store.js の module.exports）" }
+  ]
+}

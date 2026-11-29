@@ -109,6 +109,7 @@ await withServer('ok', async () => {
   const p2 = done.design.panels.find(p => p.id === 'P2');
   check('部品の状態が「できた」になり、メモが残る', p2.status === 'done' && /テスト/.test(p2.lastRun.notes), JSON.stringify(p2));
   check('はみ出しはなし', done.drift.length === 0);
+  check('使ったトークンを部品と全体に記録する', p2.lastRun.usage?.output === 800 && done.design.usage?.runs === 1 && done.design.usage?.cacheRead === 9000, JSON.stringify(done.design.usage));
   const fa = JSON.parse(fs.readFileSync(ARGS, 'utf8'));
   check('依頼文は標準入力で渡し、編集の権限は acceptEdits・Bash なし', fa.argv.includes('-p') && fa.argv.includes('acceptEdits') && !fa.argv.join(' ').includes('Bash') && /変更してよいのは/.test(fa.prompt));
   const run2 = await req('POST', '/api/run', { mode: 'build', panelId: 'P1', allowBash: true, model: 'fable' });
