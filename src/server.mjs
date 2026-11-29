@@ -73,7 +73,7 @@ function summarizeTool(c) {
 }
 
 const MODELS = ['', 'opus', 'sonnet', 'haiku', 'fable'];
-function startRun({ mode, panelId, instruction, allowBash, model, guard = true }) {
+function startRun({ mode, panelId, instruction, allowBash, model, guard = true, resume = false }) {
   let design = loadDesign();
   const prompt = buildPrompt(design, { mode, panelId, instruction });
   const id = crypto.randomBytes(6).toString('hex');
@@ -87,6 +87,8 @@ function startRun({ mode, panelId, instruction, allowBash, model, guard = true }
   const argv = [...claudeCmd.slice(1), '-p', '--output-format', 'stream-json', '--verbose',
     '--permission-mode', mode === 'check' ? 'default' : 'acceptEdits', '--allowedTools', tools, '--append-system-prompt', SYSTEM];
   if (model && MODELS.includes(model)) argv.push('--model', model);
+  // 前回の会話を続ける：同じ会話の続きなので、Claude Code がファイルを読み直す回数とトークンが減る
+  if (resume && design.session?.id && /^[0-9a-f-]{20,}$/i.test(design.session.id)) { argv.push('--resume', design.session.id); run.resumed = design.session.id; }
   // 担当外への書き込みを、書く前に止める（Claude Code の PreToolUse フック）
   const env = { ...process.env, KUMITATE_PROJECT: project, KUMITATE_ALLOWED: '[]', KUMITATE_FORBIDDEN: '[]' };
   if (guard && mode !== 'check') {
@@ -102,7 +104,7 @@ function startRun({ mode, panelId, instruction, allowBash, model, guard = true }
     argv.push('--settings', sp);
     run.settingsFile = sp;
   }
-  emit(run, { type: 'start', mode, panelId, tools, guard: !!run.settingsFile });
+  emit(run, { type: 'start', mode, panelId, tools, guard: !!run.settingsFile, resumed: !!run.resumed });
   let proc;
   try {
     proc = spawn(claudeCmd[0], argv, { cwd: project, env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
@@ -121,6 +123,7 @@ function startRun({ mode, panelId, instruction, allowBash, model, guard = true }
       const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
       if (!line) continue;
       let e; try { e = JSON.parse(line); } catch { continue; }
+      if (e.type === 'system' && e.session_id) run.sessionId = e.session_id;
       if (e.type === 'assistant') {
         for (const c of e.message?.content || []) {
           if (c.type === 'text' && c.text.trim()) emit(run, { type: 'text', text: c.text.replace(/KUMITATE_(RESULT|CHECK)\s+\{[^\n]*\}/g, '').trim() });
@@ -130,6 +133,7 @@ function startRun({ mode, panelId, instruction, allowBash, model, guard = true }
         finalText = String(e.result || '');
         if (/Not logged in|Please run \/login|Invalid API key/i.test(finalText)) loginProblem = true;
         run.usage = usageOf(e);
+        if (e.session_id) run.sessionId = e.session_id;
         emit(run, { type: 'result', ok: !e.is_error && !loginProblem, turns: e.num_turns, cost: e.total_cost_usd, usage: run.usage });
       }
     }
@@ -181,6 +185,7 @@ function finish(run, design, finalText, before) {
       .map(f => ({ file: f, text: `どの部品にも入っていないファイル ${f} を作りました（設計図に足すか確かめてください）` }));
   }
   if (run.usage) design.usage = addUsage(design.usage, run.usage);
+  if (run.sessionId && run.mode !== 'check') design.session = { id: run.sessionId, at: new Date().toISOString() };
   saveDesign(design);
   if (run.settingsFile) { try { fs.rmSync(run.settingsFile, { force: true }); } catch { /* ignore */ } }
   run.done = true;
@@ -250,7 +255,7 @@ export const server = http.createServer(async (req, res) => {
       const b = await readBody(req);
       if (!['build', 'fix', 'all', 'check'].includes(b.mode)) return send(res, 400, { error: 'bad mode' });
       if ([...runs.values()].some(r => !r.done)) return send(res, 409, { error: '別の作業が動いています。終わってから押してください。' });
-      const run = startRun({ mode: b.mode, panelId: b.panelId || null, instruction: String(b.instruction || ''), allowBash: !!b.allowBash, model: String(b.model || ''), guard: b.guard !== false });
+      const run = startRun({ mode: b.mode, panelId: b.panelId || null, instruction: String(b.instruction || ''), allowBash: !!b.allowBash, model: String(b.model || ''), guard: b.guard !== false, resume: !!b.resume });
       return send(res, 200, { id: run.id });
     }
     let m;

@@ -136,6 +136,11 @@ await withServer('ok', async () => {
   const fa = JSON.parse(fs.readFileSync(ARGS, 'utf8'));
   check('依頼文は標準入力で渡し、編集の権限は acceptEdits・Bash なし', fa.argv.includes('-p') && fa.argv.includes('acceptEdits') && !fa.argv.join(' ').includes('Bash') && /変更してよいのは/.test(fa.prompt));
   check('見張り役（フック）の設定を --settings で渡す', fa.argv.includes('--settings'));
+  check('Claude Code の会話の ID を構成図に記録する', done.design.session?.id === '11111111-2222-3333-4444-555555555555');
+  const rr = await req('POST', '/api/run', { mode: 'fix', panelId: 'P2', instruction: 'x', resume: true });
+  await events(rr.json.id);
+  const fr = JSON.parse(fs.readFileSync(ARGS, 'utf8'));
+  check('「前回の会話を続ける」で --resume <ID> を渡す', fr.argv.join(' ').includes('--resume 11111111-2222-3333-4444-555555555555'), fr.argv.join(' '));
   const exp = await req('POST', '/api/export', { format: 'doc' });
   check('画面から設計書を書き出せる', exp.json.files[0] === 'docs/design.md' && fs.existsSync(path.join(tmp, 'docs', 'design.md')));
   const run2 = await req('POST', '/api/run', { mode: 'build', panelId: 'P1', allowBash: true, model: 'fable' });

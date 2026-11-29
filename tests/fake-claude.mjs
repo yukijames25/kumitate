@@ -10,7 +10,7 @@ process.stdin.on('data', c => { prompt += c; });
 process.stdin.on('end', () => {
   const out = e => process.stdout.write(JSON.stringify(e) + '\n');
   fs.writeFileSync(process.env.FAKE_ARGS_FILE, JSON.stringify({ argv: process.argv.slice(2), prompt }));
-  out({ type: 'system', subtype: 'init' });
+  out({ type: 'system', subtype: 'init', session_id: '11111111-2222-3333-4444-555555555555' });
   if (mode === 'login') {
     out({ type: 'assistant', message: { content: [{ type: 'text', text: 'Not logged in · Please run /login' }] } });
     out({ type: 'result', subtype: 'success', is_error: true, result: 'Not logged in · Please run /login', num_turns: 1 });

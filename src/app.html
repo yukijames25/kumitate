@@ -68,6 +68,7 @@
   <button id="buildAll" class="ai">全体を AI で作る</button>
   <label class="chk">モデル <select id="model"><option value="">いつもの</option><option value="fable">Fable</option><option value="opus">Opus</option><option value="sonnet">Sonnet</option><option value="haiku">Haiku</option></select></label>
   <label class="chk"><input type="checkbox" id="guard" checked> 担当外への書き込みを止める</label>
+  <label class="chk" title="前回の AI の会話の続きとして頼みます。ファイルの読み直しが減り、トークンを節約できます"><input type="checkbox" id="resume" checked> 前回の会話を続ける（節約）</label>
   <label class="chk">書き出す <select id="exportFmt"><option value="">選ぶ…</option><option value="doc">設計書（docs/design.md）</option><option value="kiro">Kiro 形式</option><option value="speckit">Spec Kit 形式</option></select></label>
   <label class="chk"><input type="checkbox" id="allowBash"> AI がテストなどのコマンドを実行してよい</label>
   <span id="saved"></span>
@@ -320,6 +321,7 @@
     req.allowBash = document.getElementById('allowBash').checked;
     req.model = document.getElementById('model').value;
     req.guard = document.getElementById('guard').checked;
+    req.resume = document.getElementById('resume').checked;
     api('PUT', '/api/design', design).then(function () { return api('POST', '/api/run', req); }).then(function (r) {
       running = r.id; logEl.innerHTML = '';
       var what = req.mode === 'all' ? '全体を作る' : req.mode === 'check' ? '図どおりか確かめる（読むだけ）' : (req.mode === 'fix' ? '直す：' : '作る：') + panelById(req.panelId).name;
@@ -330,7 +332,7 @@
       var es = new EventSource('/api/run/' + r.id + '/events?t=' + TOKEN);
       es.onmessage = function (m) {
         var ev = JSON.parse(m.data);
-        if (ev.type === 'start' && ev.guard) log('muted', '（担当外への書き込みは止めます）');
+        if (ev.type === 'start') log('muted', (ev.guard ? '（担当外への書き込みは止めます）' : '') + (ev.resumed ? '（前回の会話の続きとして頼みます）' : ''));
         else if (ev.type === 'text') log('t', ev.text);
         else if (ev.type === 'tool') log('tool', '  ⚙ ' + ev.text);
         else if (ev.type === 'error') log('err', '✖ ' + ev.text);

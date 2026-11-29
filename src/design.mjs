@@ -28,6 +28,7 @@ export function normalize(d) {
   out.stack = String(d?.stack || '');
   out.shared = String(d?.shared || '');
   if (d?.usage && typeof d.usage === 'object') out.usage = d.usage;
+  if (d?.session && typeof d.session.id === 'string') out.session = { id: d.session.id, at: String(d.session.at || '') };
   const ids = new Set();
   for (const p of Array.isArray(d?.panels) ? d.panels : []) {
     if (!p || !p.id || ids.has(p.id)) continue;

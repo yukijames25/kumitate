@@ -1,4 +1,5 @@
-// node bench/run.mjs <A|B> <repetition> [--model sonnet]
+// node bench/run.mjs <A|B|C> <repetition> [--model sonnet]
+//   C = kumitate, recommended use: build all once, then fix one part resuming the same Claude Code session, with the write guard on
 //   A = kumitate: one Claude Code run per part (callees first), each with the whole diagram + that part's contract
 //   B = one long chat: the same information in one request, then the fix and repairs in the SAME conversation (--continue)
 // Both get the same fix instruction and up to one repair turn if the acceptance test fails.
@@ -20,23 +21,32 @@ const TOOLS = 'Read Write Edit Glob Grep Bash';
 const work = fs.mkdtempSync(path.join(os.tmpdir(), `kumitate-bench-${cond}${rep}-`));
 const claude = process.env.KUMITATE_CLAUDE_CMD ? JSON.parse(process.env.KUMITATE_CLAUDE_CMD) : ['claude'];
 
-function runClaude(prompt, { cont = false } = {}) {
+function runClaude(prompt, { cont = false, resume = '', guardFor = null } = {}) {
   return new Promise(resolve => {
     const argv = [...claude.slice(1), '-p', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits', '--allowedTools', TOOLS];
     if (cont) argv.push('--continue');
+    if (resume) argv.push('--resume', resume);
+    const env = { ...process.env };
+    if (guardFor) {
+      const p = design.panels.find(x => x.id === guardFor);
+      Object.assign(env, { KUMITATE_PROJECT: work, KUMITATE_ALLOWED: JSON.stringify(p.files), KUMITATE_FORBIDDEN: JSON.stringify(design.panels.filter(x => x.id !== guardFor).flatMap(x => x.files)) });
+      const sp = path.join(os.tmpdir(), `kumitate-bench-settings-${process.pid}.json`);
+      fs.writeFileSync(sp, JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Write|Edit|MultiEdit|NotebookEdit', hooks: [{ type: 'command', command: `"${process.execPath}" "${path.join(here, '..', 'src', 'guard.mjs')}"` }] }] } }));
+      argv.push('--settings', sp);
+    }
     if (model) argv.push('--model', model);
     const t0 = Date.now();
-    const p = spawn(claude[0], argv, { cwd: work, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    const p = spawn(claude[0], argv, { cwd: work, env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     p.stdin.write(prompt); p.stdin.end();
-    let buf = '', usage = null, text = '';
+    let buf = '', usage = null, text = '', session = '';
     p.stdout.on('data', c => {
       buf += c; let nl;
       while ((nl = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, nl); buf = buf.slice(nl + 1);
-        try { const e = JSON.parse(line); if (e.type === 'result') { usage = usageOf(e); text = String(e.result || ''); } } catch { /* ignore */ }
+        try { const e = JSON.parse(line); if (e.session_id) session = e.session_id; if (e.type === 'result') { usage = usageOf(e); text = String(e.result || ''); } } catch { /* ignore */ }
       }
     });
-    p.on('close', () => resolve({ usage, seconds: (Date.now() - t0) / 1000, text: text.slice(-300) }));
+    p.on('close', () => resolve({ usage, session, seconds: (Date.now() - t0) / 1000, text: text.slice(-300) }));
   });
 }
 function acceptance(withFix) {
@@ -56,6 +66,17 @@ if (cond === 'A') {
   let acc = acceptance(true);
   if (acc.passed < acc.total) {
     steps.push({ step: 'repair', ...(await runClaude(buildPrompt(design, { mode: 'fix', panelId: 'P3', instruction: `受け入れテストが次の点で失敗しました。直してください（必要ならほかの部品の問題を notes に書く）。\n${failures(acc)}` }))) });
+    acc = acceptance(true);
+  }
+  finish(acc);
+} else if (cond === 'C') {
+  const first = await runClaude(buildPrompt(design, { mode: 'all' }) + rules);
+  steps.push({ step: 'build all (kumitate)', ...first });
+  const fix = await runClaude(buildPrompt(design, { mode: 'fix', panelId: 'P3', instruction: FIX }), { resume: first.session, guardFor: 'P3' });
+  steps.push({ step: 'fix P3 (resume+guard)', ...fix });
+  let acc = acceptance(true);
+  if (acc.passed < acc.total) {
+    steps.push({ step: 'repair', ...(await runClaude(buildPrompt(design, { mode: 'fix', panelId: 'P3', instruction: `受け入れテストが次の点で失敗しました。直してください（必要ならほかの部品の問題を notes に書く）。\n${failures(acc)}` }), { resume: fix.session || first.session, guardFor: 'P3' })) });
     acc = acceptance(true);
   }
   finish(acc);
@@ -81,5 +102,5 @@ function finish(acc) {
   fs.mkdirSync(path.join(here, 'results'), { recursive: true });
   fs.writeFileSync(path.join(here, 'results', `${cond}-${rep}.json`), JSON.stringify(out, null, 2));
   console.log(JSON.stringify({ cond, rep, allTokens: total.allTokens, costUsd: total.costUsd, turns: total.turns, accepted: `${acc.passed}/${acc.total}`, repaired: out.repaired }));
-  fs.rmSync(work, { recursive: true, force: true });
+  try { fs.rmSync(work, { recursive: true, force: true }); } catch { /* 起動したままのサーバなどがつかんでいれば残す */ }
 }
