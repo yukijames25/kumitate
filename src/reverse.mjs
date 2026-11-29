@@ -106,8 +106,10 @@ export function buildReversePrompt(projectDir, files = listFiles(projectDir)) {
 /** Claude Code の最終出力から、構成図の JSON を取り出す（読めなければ null） */
 export function parseReverse(text) {
   const s = String(text || '');
-  const at = s.lastIndexOf(REVERSE_MARK);
-  const tail = at >= 0 ? s.slice(at + REVERSE_MARK.length) : s;
+  // 目印は「行の頭」にあるものを使う。JSON の中の引用（kumitate 自身のコードを読んだとき）にも同じ文字列が出るため
+  const marks = [...s.matchAll(new RegExp(`^[ \\t>*#]*${REVERSE_MARK}`, 'gm'))].map(m => m.index + m[0].length);
+  const at = marks.length ? marks[marks.length - 1] : (s.lastIndexOf(REVERSE_MARK) >= 0 ? s.lastIndexOf(REVERSE_MARK) + REVERSE_MARK.length : 0);
+  const tail = s.slice(at);
   const candidates = [];
   for (const m of tail.matchAll(/```(?:json)?\s*\n([\s\S]*?)```/g)) candidates.push(m[1]);
   const a = tail.indexOf('{'), b = tail.lastIndexOf('}');
@@ -202,7 +204,9 @@ export function referencesCallee(ctx, evFile, quote, calleeFiles) {
   const dir = path.posix.dirname(evFile);
   const lits = stringLiterals(quote);
   // (1) 読み込み・ファイル名
-  const specs = lits.map(s => s.split(/[?#]/)[0]).filter(Boolean);
+  // Windows の \ 区切りや、バッチ・シェルのフォルダ変数（%~dp0、$DIR/ など）で始まるパスも、ファイル名として見る
+  const specs = lits.map(s => s.split(/[?#]/)[0]).filter(Boolean)
+    .map(s => !/\s/.test(s) ? slash(s).replace(/^(%~dp0|%[A-Za-z_]\w*%\/|\$\{?[A-Za-z_]\w*\}?\/)/, '') : s);
   for (const m of String(quote).matchAll(/\b(?:from|import)\s+([A-Za-z_][\w.]*)/g)) specs.push('py:' + m[1]);   // Python の import
   for (const spec of specs) {
     if (spec.startsWith('py:')) {

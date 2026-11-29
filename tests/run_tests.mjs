@@ -177,6 +177,26 @@ const fx = makeFixture();
   check('依頼文：読むだけ・ファイルの一覧（行数）・出典の決まり・出力の形を伝える', /読むだけ/.test(p) && p.includes('- server.js（8 行）') && p.includes('- public/app.js（6 行）') && /必ず呼ぶ側の部品のファイルの行/.test(p) && /一字一句そのまま/.test(p) && p.includes(REVERSE_MARK) && !p.includes('secret.txt'));
   check('AI の答えから JSON を取り出す（前後に文章があってもよい）', parseReverse('読みました。\nKUMITATE_REVERSE\n```json\n{"panels": [{"id": "P1"}]}\n```\n以上です。').panels[0].id === 'P1' && parseReverse('JSON はありません') === null && parseReverse('KUMITATE_REVERSE {"panels": [') === null);
 
+  check('JSON の中の引用に目印（KUMITATE_REVERSE）があっても、行の頭の目印のあとを読む',
+    parseReverse('読みました。\nKUMITATE_REVERSE\n```json\n{"panels": [{"id": "P1", "evidence": [{"quote": "if (/KUMITATE_REVERSE/.test(prompt)) {"}]}]}\n```').panels[0].id === 'P1');
+  const bat = path.join(fx.proj, 'start.bat');
+  fs.writeFileSync(bat, '@echo off\r\nnode "%~dp0server.js" %*\r\n');
+  check('つながり：Windows のバッチの「%~dp0」と \\ 区切りのパスも、ファイル名として見分ける',
+    referencesCallee(evidenceContext(fx.proj), 'start.bat', 'node "%~dp0server.js" %*', ['server.js']).how === 'import'
+    && referencesCallee(evidenceContext(fx.proj), 'start.bat', String.raw`node "%~dp0public\app.js"`, ['public/app.js']).how === 'import');
+  fs.rmSync(bat);
+
+  // kumitate 自身のコード：デモの答え（bench/reverse/demo）が、今のコードで全部照合を通る
+  {
+    const { kumitateAnswer } = await import('../bench/reverse/demo/kumitate.answer.mjs');
+    let self = null, err = null;
+    try { self = checkEvidence(root, kumitateAnswer(root)); } catch (e) { err = e; }
+    check('kumitate 自身のコードから作ると、部品・つながり・約束が全部照合を通る', self && self.unverified.length === 0 && self.counts.panels.kept === 9 && self.counts.links.kept === 13 && self.counts.shared.kept === 3,
+      err ? err.message : JSON.stringify(self?.unverified));
+    check('kumitate 自身の図：起動用のバッチ → サーバ、画面 → サーバ（HTTP）のつながりがある',
+      self && self.design.links.some(l => l.from === 'P9' && l.to === 'P1') && self.design.links.some(l => l.from === 'P7' && l.to === 'P1' && l.evidence[0].how === 'http'));
+  }
+
   // reverse()：偽の Claude Code を起動して、依頼文の渡し方と道具を確かめる
   const rawFile = path.join(fx.outer, 'raw.json');
   fs.writeFileSync(rawFile, JSON.stringify(RAW));

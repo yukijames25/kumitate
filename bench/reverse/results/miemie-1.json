@@ -1,0 +1,731 @@
+{
+  "name": "miemie",
+  "rep": "1",
+  "at": "2026-11-29T10:55:08.508Z",
+  "seconds": 230,
+  "model": "claude-opus-4-7[1m]",
+  "usage": {
+    "input": 8,
+    "cacheWrite": 76638,
+    "cacheRead": 148069,
+    "output": 17318,
+    "turns": 13,
+    "costUsd": 0.986012
+  },
+  "score": {
+    "panels": {
+      "diagram": 7,
+      "correct": 3,
+      "optional": 4,
+      "notInKey": [],
+      "missingFile": [],
+      "keyRequired": 3,
+      "recalled": 3,
+      "missed": [],
+      "precision": 1,
+      "recall": 1
+    },
+    "links": {
+      "diagram": 5,
+      "correct": 2,
+      "optional": 3,
+      "notInKey": [],
+      "keyRequired": 2,
+      "recalled": 2,
+      "missed": [],
+      "precision": 1,
+      "recall": 1
+    },
+    "coverage": 1,
+    "invented": 0,
+    "checker": {
+      "panels": {
+        "proposed": 7,
+        "kept": 7,
+        "dropped": 0
+      },
+      "links": {
+        "proposed": 5,
+        "kept": 5,
+        "dropped": 0
+      },
+      "shared": {
+        "proposed": 4,
+        "kept": 4,
+        "dropped": 0
+      },
+      "evidence": {
+        "proposed": 23,
+        "valid": 23
+      }
+    },
+    "unverified": []
+  },
+  "design": {
+    "version": 1,
+    "title": "miemie（見え見え）",
+    "summary": "自分の Google ドライブとフォームの共有ミスを、本人が自分で見つける読み取り専用の Apps Script。結果は同じスプレッドシートの「点検結果」シートに書き出す。",
+    "stack": "Google Apps Script (V8) / Node.js (テスト) / Python (別テーマのパイロット・ベンチ)",
+    "shared": "点検結果シートの列の並び（12列：優先度・何が問題か・ファイル名・種類・誰が見られる触れる・直し方・開く・個人情報らしさ・補足・最終更新・判定コード・ID）。書き出す側（Code.gs の rowOf_）と、読み出す側（harness.mjs の resultRows）が同じ順番で合わせる\n優先度は 1=高・2=中・3=低 の3段階。Code.gs は数値を '高'/'中'/'低' に変換して書き出し、answer_key.json も '高'/'中' などの日本語ラベルで期待値を持つ\nドライブは読み取り専用で触る（drive.readonly）。マニフェストで宣言し、テストでも drive フル権限を使っていないことを確かめる\n除外リストで消せる判定コードは『見られる範囲』の5種（PUBLIC_WEB・LINK_VIEW・DOMAIN_FIND・DOMAIN_LINK_VIEW・OUTSIDE_VIEW）。『編集できる』系の指摘は、除外リストに入れても消さない",
+    "panels": [
+      {
+        "id": "P1",
+        "name": "miemie 本体",
+        "role": "ドライブ・フォームを走査して、共有の範囲を分類し『点検結果』シートに書き出す、Apps Script のコード一式",
+        "files": [
+          "src/Code.gs"
+        ],
+        "notes": "",
+        "status": "done",
+        "x": 760,
+        "y": 60,
+        "lastRun": {
+          "at": "2026-11-29T10:55:08.057Z",
+          "mode": "reverse",
+          "notes": "コードから作りました（出典 3 件を照合済み）"
+        },
+        "evidence": [
+          {
+            "file": "src/Code.gs",
+            "startLine": 14,
+            "endLine": 22,
+            "quote": "var MIEMIE = {"
+          },
+          {
+            "file": "src/Code.gs",
+            "startLine": 459,
+            "endLine": 459,
+            "quote": "function miemieStart() {"
+          },
+          {
+            "file": "src/Code.gs",
+            "startLine": 50,
+            "endLine": 50,
+            "quote": "function onOpen() {"
+          }
+        ]
+      },
+      {
+        "id": "P2",
+        "name": "Apps Script マニフェスト",
+        "role": "ランタイムのバージョンとタイムゾーン、Google API への OAuth スコープを決める設定ファイル",
+        "files": [
+          "src/appsscript.json"
+        ],
+        "notes": "",
+        "status": "done",
+        "x": 400,
+        "y": 60,
+        "lastRun": {
+          "at": "2026-11-29T10:55:08.057Z",
+          "mode": "reverse",
+          "notes": "コードから作りました（出典 1 件を照合済み）"
+        },
+        "evidence": [
+          {
+            "file": "src/appsscript.json",
+            "startLine": 5,
+            "endLine": 11,
+            "quote": "  \"oauthScopes\": ["
+          }
+        ]
+      },
+      {
+        "id": "P3",
+        "name": "テスト用スタブ環境（harness）",
+        "role": "DriveApp・FormApp・SpreadsheetApp などの偽物を組み立て、Node の vm に Code.gs を読み込んで走らせる土台",
+        "files": [
+          "tests/harness.mjs"
+        ],
+        "notes": "",
+        "status": "done",
+        "x": 400,
+        "y": 290,
+        "lastRun": {
+          "at": "2026-11-29T10:55:08.057Z",
+          "mode": "reverse",
+          "notes": "コードから作りました（出典 2 件を照合済み）"
+        },
+        "evidence": [
+          {
+            "file": "tests/harness.mjs",
+            "startLine": 68,
+            "endLine": 68,
+            "quote": "export function makeEnv(drive, opts = {}) {"
+          },
+          {
+            "file": "tests/harness.mjs",
+            "startLine": 189,
+            "endLine": 189,
+            "quote": "export function resultRows(ss) {"
+          }
+        ]
+      },
+      {
+        "id": "P4",
+        "name": "テストランナー",
+        "role": "正解表のドライブを模してテストを実行し、判定コードごとの再現・誤報を数えて合否を出す",
+        "files": [
+          "tests/run_tests.mjs"
+        ],
+        "notes": "",
+        "status": "done",
+        "x": 40,
+        "y": 60,
+        "lastRun": {
+          "at": "2026-11-29T10:55:08.057Z",
+          "mode": "reverse",
+          "notes": "コードから作りました（出典 1 件を照合済み）"
+        },
+        "evidence": [
+          {
+            "file": "tests/run_tests.mjs",
+            "startLine": 15,
+            "endLine": 21,
+            "quote": "function runFull(drive, opts) {"
+          }
+        ]
+      },
+      {
+        "id": "P5",
+        "name": "正解表（教員1人のドライブ）",
+        "role": "miemie に食わせる偽のドライブ（files・settings・allow）と、各ファイルに期待する判定コード・優先度",
+        "files": [
+          "tests/answer_key.json"
+        ],
+        "notes": "",
+        "status": "done",
+        "x": 400,
+        "y": 520,
+        "lastRun": {
+          "at": "2026-11-29T10:55:08.057Z",
+          "mode": "reverse",
+          "notes": "コードから作りました（出典 2 件を照合済み）"
+        },
+        "evidence": [
+          {
+            "file": "tests/answer_key.json",
+            "startLine": 2,
+            "endLine": 2,
+            "quote": "  \"about\": \"miemie の正解表。教員 1 人のドライブを模したもの。expect は見つけるべき判定コード、[] は何も出てはいけないファイル。incident は元にした事故の型（PPC 2025-06 の注意喚起の4類型、LAC の2類型、公表事例）。\","
+          },
+          {
+            "file": "tests/answer_key.json",
+            "startLine": 3,
+            "endLine": 7,
+            "quote": "  \"me\": \"tanaka@school.example.ed.jp\","
+          }
+        ]
+      },
+      {
+        "id": "P6",
+        "name": "パイロット・タスク生成（別テーマの研究）",
+        "role": "日本語データの落とし穴（祝日 CSV・CP932・和暦・全角・インボイス税）を並べたベンチ用タスクと入力ファイルを作る",
+        "files": [
+          "docs/research/国際学会 EMNLP 2026 からの候補/pilot_bench/make_tasks.py"
+        ],
+        "notes": "",
+        "status": "done",
+        "x": 400,
+        "y": 750,
+        "lastRun": {
+          "at": "2026-11-29T10:55:08.057Z",
+          "mode": "reverse",
+          "notes": "コードから作りました（出典 2 件を照合済み）"
+        },
+        "evidence": [
+          {
+            "file": "docs/research/国際学会 EMNLP 2026 からの候補/pilot_bench/make_tasks.py",
+            "startLine": 1,
+            "endLine": 3,
+            "quote": "\"\"\"Builds bench/tasks/<id>/ : TASK.md (the request, written the way a person would ask, with NO hint"
+          },
+          {
+            "file": "docs/research/国際学会 EMNLP 2026 からの候補/pilot_bench/make_tasks.py",
+            "startLine": 128,
+            "endLine": 135,
+            "quote": "def main():"
+          }
+        ]
+      },
+      {
+        "id": "P7",
+        "name": "パイロット・結果チェック（別テーマの研究）",
+        "role": "ベンチの実行結果フォルダを読み、タスクごとの合否を決定論的に判定して JSON の要約を出す",
+        "files": [
+          "docs/research/国際学会 EMNLP 2026 からの候補/pilot_bench/check.py"
+        ],
+        "notes": "",
+        "status": "done",
+        "x": 40,
+        "y": 290,
+        "lastRun": {
+          "at": "2026-11-29T10:55:08.057Z",
+          "mode": "reverse",
+          "notes": "コードから作りました（出典 2 件を照合済み）"
+        },
+        "evidence": [
+          {
+            "file": "docs/research/国際学会 EMNLP 2026 からの候補/pilot_bench/check.py",
+            "startLine": 1,
+            "endLine": 2,
+            "quote": "\"\"\"Deterministic checker. Usage: python bench/check.py <run_dir>   (run_dir contains t01_holidays/ ... t10_sjis_sum/)"
+          },
+          {
+            "file": "docs/research/国際学会 EMNLP 2026 からの候補/pilot_bench/check.py",
+            "startLine": 143,
+            "endLine": 145,
+            "quote": "CHECKS = [('t01_holidays', t01), ('t02_ini_edit', t02), ('t03_excel_csv', t03), ('t04_wareki_to_iso', t04),"
+          }
+        ]
+      }
+    ],
+    "links": [
+      {
+        "id": "L1",
+        "from": "P4",
+        "to": "P3",
+        "label": "import { makeEnv, resultRows, CODE } from './harness.mjs'",
+        "evidence": [
+          {
+            "file": "tests/run_tests.mjs",
+            "startLine": 5,
+            "endLine": 5,
+            "quote": "import { makeEnv, resultRows, CODE } from './harness.mjs';",
+            "how": "import"
+          }
+        ]
+      },
+      {
+        "id": "L2",
+        "from": "P4",
+        "to": "P5",
+        "label": "answer_key.json を読み、files/settings/allow を取り出す",
+        "evidence": [
+          {
+            "file": "tests/run_tests.mjs",
+            "startLine": 8,
+            "endLine": 8,
+            "quote": "const key = JSON.parse(fs.readFileSync(path.join(here, 'answer_key.json'), 'utf8'));",
+            "how": "import"
+          }
+        ]
+      },
+      {
+        "id": "L3",
+        "from": "P4",
+        "to": "P2",
+        "label": "src/appsscript.json を読み oauthScopes を確かめる",
+        "evidence": [
+          {
+            "file": "tests/run_tests.mjs",
+            "startLine": 113,
+            "endLine": 113,
+            "quote": "  const manifest = JSON.parse(fs.readFileSync(path.join(here, '..', 'src', 'appsscript.json'), 'utf8'));",
+            "how": "import"
+          }
+        ]
+      },
+      {
+        "id": "L4",
+        "from": "P3",
+        "to": "P1",
+        "label": "src/Code.gs を読み込み vm.runInContext で走らせる",
+        "evidence": [
+          {
+            "file": "tests/harness.mjs",
+            "startLine": 9,
+            "endLine": 9,
+            "quote": "export const CODE = fs.readFileSync(path.join(here, '..', 'src', 'Code.gs'), 'utf8');",
+            "how": "import"
+          },
+          {
+            "file": "tests/harness.mjs",
+            "startLine": 184,
+            "endLine": 184,
+            "quote": "  vm.runInContext(CODE, context, { filename: 'Code.gs' });",
+            "how": "import"
+          }
+        ]
+      },
+      {
+        "id": "L5",
+        "from": "P7",
+        "to": "P6",
+        "label": "from make_tasks import HOLIDAYS, ini",
+        "evidence": [
+          {
+            "file": "docs/research/国際学会 EMNLP 2026 からの候補/pilot_bench/check.py",
+            "startLine": 6,
+            "endLine": 6,
+            "quote": "from make_tasks import HOLIDAYS, ini  # noqa: E402",
+            "how": "import"
+          }
+        ]
+      }
+    ],
+    "sharedItems": [
+      {
+        "text": "点検結果シートの列の並び（12列：優先度・何が問題か・ファイル名・種類・誰が見られる触れる・直し方・開く・個人情報らしさ・補足・最終更新・判定コード・ID）。書き出す側（Code.gs の rowOf_）と、読み出す側（harness.mjs の resultRows）が同じ順番で合わせる",
+        "evidence": [
+          {
+            "file": "src/Code.gs",
+            "startLine": 598,
+            "endLine": 598,
+            "quote": "var COLUMNS = ['優先度', '何が問題か', 'ファイル名', '種類', '誰が見られる・触れる', '直し方', '開く', '個人情報らしさ', '補足', '最終更新', '判定コード', 'ID'];"
+          }
+        ]
+      },
+      {
+        "text": "優先度は 1=高・2=中・3=低 の3段階。Code.gs は数値を '高'/'中'/'低' に変換して書き出し、answer_key.json も '高'/'中' などの日本語ラベルで期待値を持つ",
+        "evidence": [
+          {
+            "file": "src/Code.gs",
+            "startLine": 24,
+            "endLine": 24,
+            "quote": "var SEVERITY_LABEL = { 1: '高', 2: '中', 3: '低' };"
+          }
+        ]
+      },
+      {
+        "text": "ドライブは読み取り専用で触る（drive.readonly）。マニフェストで宣言し、テストでも drive フル権限を使っていないことを確かめる",
+        "evidence": [
+          {
+            "file": "src/appsscript.json",
+            "startLine": 6,
+            "endLine": 6,
+            "quote": "    \"https://www.googleapis.com/auth/drive.readonly\","
+          }
+        ]
+      },
+      {
+        "text": "除外リストで消せる判定コードは『見られる範囲』の5種（PUBLIC_WEB・LINK_VIEW・DOMAIN_FIND・DOMAIN_LINK_VIEW・OUTSIDE_VIEW）。『編集できる』系の指摘は、除外リストに入れても消さない",
+        "evidence": [
+          {
+            "file": "src/Code.gs",
+            "startLine": 28,
+            "endLine": 28,
+            "quote": "var ALLOW_SUPPRESSES = ['PUBLIC_WEB', 'LINK_VIEW', 'DOMAIN_FIND', 'DOMAIN_LINK_VIEW', 'OUTSIDE_VIEW'];"
+          }
+        ]
+      }
+    ],
+    "unverified": [],
+    "reverse": {
+      "at": "2026-11-29T10:55:08.057Z",
+      "counts": {
+        "panels": {
+          "proposed": 7,
+          "kept": 7,
+          "dropped": 0
+        },
+        "links": {
+          "proposed": 5,
+          "kept": 5,
+          "dropped": 0
+        },
+        "shared": {
+          "proposed": 4,
+          "kept": 4,
+          "dropped": 0
+        },
+        "evidence": {
+          "proposed": 23,
+          "valid": 23
+        }
+      },
+      "model": "claude-opus-4-7[1m]",
+      "usage": {
+        "input": 8,
+        "cacheWrite": 76638,
+        "cacheRead": 148069,
+        "output": 17318,
+        "turns": 13,
+        "costUsd": 0.986012
+      }
+    },
+    "usage": {
+      "input": 8,
+      "cacheWrite": 76638,
+      "cacheRead": 148069,
+      "output": 17318,
+      "turns": 13,
+      "costUsd": 0.986012,
+      "runs": 1
+    }
+  },
+  "raw": {
+    "title": "miemie（見え見え）",
+    "summary": "自分の Google ドライブとフォームの共有ミスを、本人が自分で見つける読み取り専用の Apps Script。結果は同じスプレッドシートの「点検結果」シートに書き出す。",
+    "stack": "Google Apps Script (V8) / Node.js (テスト) / Python (別テーマのパイロット・ベンチ)",
+    "panels": [
+      {
+        "id": "P1",
+        "name": "miemie 本体",
+        "role": "ドライブ・フォームを走査して、共有の範囲を分類し『点検結果』シートに書き出す、Apps Script のコード一式",
+        "files": [
+          "src/Code.gs"
+        ],
+        "evidence": [
+          {
+            "file": "src/Code.gs",
+            "startLine": 14,
+            "endLine": 22,
+            "quote": "var MIEMIE = {"
+          },
+          {
+            "file": "src/Code.gs",
+            "startLine": 459,
+            "endLine": 459,
+            "quote": "function miemieStart() {"
+          },
+          {
+            "file": "src/Code.gs",
+            "startLine": 50,
+            "endLine": 50,
+            "quote": "function onOpen() {"
+          }
+        ]
+      },
+      {
+        "id": "P2",
+        "name": "Apps Script マニフェスト",
+        "role": "ランタイムのバージョンとタイムゾーン、Google API への OAuth スコープを決める設定ファイル",
+        "files": [
+          "src/appsscript.json"
+        ],
+        "evidence": [
+          {
+            "file": "src/appsscript.json",
+            "startLine": 5,
+            "endLine": 11,
+            "quote": "  \"oauthScopes\": ["
+          }
+        ]
+      },
+      {
+        "id": "P3",
+        "name": "テスト用スタブ環境（harness）",
+        "role": "DriveApp・FormApp・SpreadsheetApp などの偽物を組み立て、Node の vm に Code.gs を読み込んで走らせる土台",
+        "files": [
+          "tests/harness.mjs"
+        ],
+        "evidence": [
+          {
+            "file": "tests/harness.mjs",
+            "startLine": 68,
+            "endLine": 68,
+            "quote": "export function makeEnv(drive, opts = {}) {"
+          },
+          {
+            "file": "tests/harness.mjs",
+            "startLine": 189,
+            "endLine": 189,
+            "quote": "export function resultRows(ss) {"
+          }
+        ]
+      },
+      {
+        "id": "P4",
+        "name": "テストランナー",
+        "role": "正解表のドライブを模してテストを実行し、判定コードごとの再現・誤報を数えて合否を出す",
+        "files": [
+          "tests/run_tests.mjs"
+        ],
+        "evidence": [
+          {
+            "file": "tests/run_tests.mjs",
+            "startLine": 15,
+            "endLine": 21,
+            "quote": "function runFull(drive, opts) {"
+          }
+        ]
+      },
+      {
+        "id": "P5",
+        "name": "正解表（教員1人のドライブ）",
+        "role": "miemie に食わせる偽のドライブ（files・settings・allow）と、各ファイルに期待する判定コード・優先度",
+        "files": [
+          "tests/answer_key.json"
+        ],
+        "evidence": [
+          {
+            "file": "tests/answer_key.json",
+            "startLine": 2,
+            "endLine": 2,
+            "quote": "  \"about\": \"miemie の正解表。教員 1 人のドライブを模したもの。expect は見つけるべき判定コード、[] は何も出てはいけないファイル。incident は元にした事故の型（PPC 2025-06 の注意喚起の4類型、LAC の2類型、公表事例）。\","
+          },
+          {
+            "file": "tests/answer_key.json",
+            "startLine": 3,
+            "endLine": 7,
+            "quote": "  \"me\": \"tanaka@school.example.ed.jp\","
+          }
+        ]
+      },
+      {
+        "id": "P6",
+        "name": "パイロット・タスク生成（別テーマの研究）",
+        "role": "日本語データの落とし穴（祝日 CSV・CP932・和暦・全角・インボイス税）を並べたベンチ用タスクと入力ファイルを作る",
+        "files": [
+          "docs/research/国際学会 EMNLP 2026 からの候補/pilot_bench/make_tasks.py"
+        ],
+        "evidence": [
+          {
+            "file": "docs/research/国際学会 EMNLP 2026 からの候補/pilot_bench/make_tasks.py",
+            "startLine": 1,
+            "endLine": 3,
+            "quote": "\"\"\"Builds bench/tasks/<id>/ : TASK.md (the request, written the way a person would ask, with NO hint"
+          },
+          {
+            "file": "docs/research/国際学会 EMNLP 2026 からの候補/pilot_bench/make_tasks.py",
+            "startLine": 128,
+            "endLine": 135,
+            "quote": "def main():"
+          }
+        ]
+      },
+      {
+        "id": "P7",
+        "name": "パイロット・結果チェック（別テーマの研究）",
+        "role": "ベンチの実行結果フォルダを読み、タスクごとの合否を決定論的に判定して JSON の要約を出す",
+        "files": [
+          "docs/research/国際学会 EMNLP 2026 からの候補/pilot_bench/check.py"
+        ],
+        "evidence": [
+          {
+            "file": "docs/research/国際学会 EMNLP 2026 からの候補/pilot_bench/check.py",
+            "startLine": 1,
+            "endLine": 2,
+            "quote": "\"\"\"Deterministic checker. Usage: python bench/check.py <run_dir>   (run_dir contains t01_holidays/ ... t10_sjis_sum/)"
+          },
+          {
+            "file": "docs/research/国際学会 EMNLP 2026 からの候補/pilot_bench/check.py",
+            "startLine": 143,
+            "endLine": 145,
+            "quote": "CHECKS = [('t01_holidays', t01), ('t02_ini_edit', t02), ('t03_excel_csv', t03), ('t04_wareki_to_iso', t04),"
+          }
+        ]
+      }
+    ],
+    "links": [
+      {
+        "from": "P4",
+        "to": "P3",
+        "label": "import { makeEnv, resultRows, CODE } from './harness.mjs'",
+        "evidence": [
+          {
+            "file": "tests/run_tests.mjs",
+            "startLine": 5,
+            "endLine": 5,
+            "quote": "import { makeEnv, resultRows, CODE } from './harness.mjs';"
+          }
+        ]
+      },
+      {
+        "from": "P4",
+        "to": "P5",
+        "label": "answer_key.json を読み、files/settings/allow を取り出す",
+        "evidence": [
+          {
+            "file": "tests/run_tests.mjs",
+            "startLine": 8,
+            "endLine": 8,
+            "quote": "const key = JSON.parse(fs.readFileSync(path.join(here, 'answer_key.json'), 'utf8'));"
+          }
+        ]
+      },
+      {
+        "from": "P4",
+        "to": "P2",
+        "label": "src/appsscript.json を読み oauthScopes を確かめる",
+        "evidence": [
+          {
+            "file": "tests/run_tests.mjs",
+            "startLine": 113,
+            "endLine": 113,
+            "quote": "  const manifest = JSON.parse(fs.readFileSync(path.join(here, '..', 'src', 'appsscript.json'), 'utf8'));"
+          }
+        ]
+      },
+      {
+        "from": "P3",
+        "to": "P1",
+        "label": "src/Code.gs を読み込み vm.runInContext で走らせる",
+        "evidence": [
+          {
+            "file": "tests/harness.mjs",
+            "startLine": 9,
+            "endLine": 9,
+            "quote": "export const CODE = fs.readFileSync(path.join(here, '..', 'src', 'Code.gs'), 'utf8');"
+          },
+          {
+            "file": "tests/harness.mjs",
+            "startLine": 184,
+            "endLine": 184,
+            "quote": "  vm.runInContext(CODE, context, { filename: 'Code.gs' });"
+          }
+        ]
+      },
+      {
+        "from": "P7",
+        "to": "P6",
+        "label": "from make_tasks import HOLIDAYS, ini",
+        "evidence": [
+          {
+            "file": "docs/research/国際学会 EMNLP 2026 からの候補/pilot_bench/check.py",
+            "startLine": 6,
+            "endLine": 6,
+            "quote": "from make_tasks import HOLIDAYS, ini  # noqa: E402"
+          }
+        ]
+      }
+    ],
+    "shared": [
+      {
+        "text": "点検結果シートの列の並び（12列：優先度・何が問題か・ファイル名・種類・誰が見られる触れる・直し方・開く・個人情報らしさ・補足・最終更新・判定コード・ID）。書き出す側（Code.gs の rowOf_）と、読み出す側（harness.mjs の resultRows）が同じ順番で合わせる",
+        "evidence": [
+          {
+            "file": "src/Code.gs",
+            "startLine": 598,
+            "endLine": 598,
+            "quote": "var COLUMNS = ['優先度', '何が問題か', 'ファイル名', '種類', '誰が見られる・触れる', '直し方', '開く', '個人情報らしさ', '補足', '最終更新', '判定コード', 'ID'];"
+          }
+        ]
+      },
+      {
+        "text": "優先度は 1=高・2=中・3=低 の3段階。Code.gs は数値を '高'/'中'/'低' に変換して書き出し、answer_key.json も '高'/'中' などの日本語ラベルで期待値を持つ",
+        "evidence": [
+          {
+            "file": "src/Code.gs",
+            "startLine": 24,
+            "endLine": 24,
+            "quote": "var SEVERITY_LABEL = { 1: '高', 2: '中', 3: '低' };"
+          }
+        ]
+      },
+      {
+        "text": "ドライブは読み取り専用で触る（drive.readonly）。マニフェストで宣言し、テストでも drive フル権限を使っていないことを確かめる",
+        "evidence": [
+          {
+            "file": "src/appsscript.json",
+            "startLine": 6,
+            "endLine": 6,
+            "quote": "    \"https://www.googleapis.com/auth/drive.readonly\","
+          }
+        ]
+      },
+      {
+        "text": "除外リストで消せる判定コードは『見られる範囲』の5種（PUBLIC_WEB・LINK_VIEW・DOMAIN_FIND・DOMAIN_LINK_VIEW・OUTSIDE_VIEW）。『編集できる』系の指摘は、除外リストに入れても消さない",
+        "evidence": [
+          {
+            "file": "src/Code.gs",
+            "startLine": 28,
+            "endLine": 28,
+            "quote": "var ALLOW_SUPPRESSES = ['PUBLIC_WEB', 'LINK_VIEW', 'DOMAIN_FIND', 'DOMAIN_LINK_VIEW', 'OUTSIDE_VIEW'];"
+          }
+        ]
+      }
+    ]
+  }
+}

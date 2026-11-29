@@ -1,0 +1,22 @@
+{
+  "doc": "prose.md",
+  "docChars": 9526,
+  "answers": {
+    "Q1": "src/index.template.html と src/core.js",
+    "Q2": "index.html",
+    "Q3": "index.html（埋め込み）、tools/cli.mjs、tests/run_tests.mjs、tests/score_trial.mjs",
+    "Q4": "tests/corpus.json",
+    "Q5": "Nanashi.mask と Nanashi.leftovers",
+    "Q6": "mask と restore"
+  },
+  "text": "{\"Q1\": \"src/index.template.html と src/core.js\", \"Q2\": \"index.html\", \"Q3\": \"index.html（埋め込み）、tools/cli.mjs、tests/run_tests.mjs、tests/score_trial.mjs\", \"Q4\": \"tests/corpus.json\", \"Q5\": \"Nanashi.mask と Nanashi.leftovers\", \"Q6\": \"mask と restore\"}",
+  "usage": {
+    "input": 6,
+    "cacheWrite": 23099,
+    "cacheRead": 21757,
+    "output": 140,
+    "turns": 1,
+    "costUsd": 0.15877725
+  },
+  "model": "claude-opus-4-7[1m]"
+}

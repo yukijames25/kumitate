@@ -1,0 +1,907 @@
+{
+  "name": "nanashi",
+  "rep": "2",
+  "at": "2026-11-29T10:51:18.302Z",
+  "seconds": 424,
+  "model": "claude-opus-4-7[1m]",
+  "usage": {
+    "input": 17,
+    "cacheWrite": 42824,
+    "cacheRead": 649483,
+    "output": 34327,
+    "turns": 12,
+    "costUsd": 1.4506515000000002
+  },
+  "score": {
+    "panels": {
+      "diagram": 9,
+      "correct": 7,
+      "optional": 2,
+      "notInKey": [],
+      "missingFile": [],
+      "keyRequired": 7,
+      "recalled": 7,
+      "missed": [],
+      "precision": 1,
+      "recall": 1
+    },
+    "links": {
+      "diagram": 10,
+      "correct": 6,
+      "optional": 4,
+      "notInKey": [],
+      "keyRequired": 6,
+      "recalled": 6,
+      "missed": [],
+      "precision": 1,
+      "recall": 1
+    },
+    "coverage": 1,
+    "invented": 0,
+    "checker": {
+      "panels": {
+        "proposed": 9,
+        "kept": 9,
+        "dropped": 0
+      },
+      "links": {
+        "proposed": 11,
+        "kept": 10,
+        "dropped": 1
+      },
+      "shared": {
+        "proposed": 4,
+        "kept": 4,
+        "dropped": 0
+      },
+      "evidence": {
+        "proposed": 24,
+        "valid": 23
+      }
+    },
+    "unverified": [
+      {
+        "kind": "link",
+        "what": "index.html（配布する1枚の HTML） → core.js（置き換え・復元のエンジン）",
+        "reason": "引用の中に、「core.js（置き換え・復元のエンジン）」を読み込む・呼ぶ記述が見つかりません"
+      }
+    ]
+  },
+  "design": {
+    "version": 1,
+    "title": "nanashi（名無し）",
+    "summary": "名簿にある名前・電話・メール・住所・マイナンバーなどを「児童A」「〔電話1〕」等の仮名に置き換え、AI の回答を元の表記に戻す、通信しない1枚の HTML アプリ。",
+    "stack": "素の HTML + JavaScript（ブラウザと Node の両方で動く core.js）。ビルド・CLI・テストは Node、テスト用コーパスの生成は Python。",
+    "shared": "Nanashi/N API：{ parseRoster, buildVariants, mask, restore, leftovers, myNumberValid, toHira, toKata } — core.js が公開し、UI（template.html・index.html）と Node の道具（cli.mjs・run_tests.mjs・score_trial.mjs）が共通に呼ぶ\n名簿のテキスト形式：1行につき「氏名,ふりがな,呼び名,…」をタブ・半角カンマ・全角カンマで区切る（空列は捨てる）。make_corpus.py が書く名簿も、index.html の placeholder も同じ並び\nビルド合印：<script id=\"core\"> の中の /*CORE*/ を build.mjs が core.js で置き換え、run_tests.mjs も同じ <script id=\"core\"> 枠から core を取り出す\ncorpus.json の構造：{ roster, labelWord, texts: [{text, mustNotRemain, mustRemain}] }。make_corpus.py が書き、run_tests.mjs が各フィールドを読む",
+    "panels": [
+      {
+        "id": "P1",
+        "name": "core.js（置き換え・復元のエンジン）",
+        "role": "parseRoster / buildVariants / mask / restore / leftovers / myNumberValid などを定義し、ブラウザでは Nanashi、Node では module.exports として公開する本体コード。",
+        "files": [
+          "src/core.js"
+        ],
+        "notes": "",
+        "status": "done",
+        "x": 760,
+        "y": 60,
+        "lastRun": {
+          "at": "2026-11-29T10:51:18.298Z",
+          "mode": "reverse",
+          "notes": "コードから作りました（出典 1 件を照合済み）"
+        },
+        "evidence": [
+          {
+            "file": "src/core.js",
+            "startLine": 322,
+            "endLine": 323,
+            "quote": "  var api = { parseRoster: parseRoster, buildVariants: buildVariants, mask: mask, restore: restore, leftovers: leftovers,\n    myNumberValid: myNumberValid, toHira: toHira, toKata: toKata };"
+          }
+        ]
+      },
+      {
+        "id": "P2",
+        "name": "index.template.html（UI テンプレート）",
+        "role": "名簿・入力・伏せた結果・AI 回答の 4 枠からなる画面と、Nanashi.* を呼ぶ UI スクリプトを持つテンプレート。<script id=\"core\"> の中の /*CORE*/ にビルド時 core.js が差し込まれる。",
+        "files": [
+          "src/index.template.html"
+        ],
+        "notes": "",
+        "status": "done",
+        "x": 400,
+        "y": 60,
+        "lastRun": {
+          "at": "2026-11-29T10:51:18.298Z",
+          "mode": "reverse",
+          "notes": "コードから作りました（出典 1 件を照合済み）"
+        },
+        "evidence": [
+          {
+            "file": "src/index.template.html",
+            "startLine": 69,
+            "endLine": 71,
+            "quote": "<script id=\"core\">\n/*CORE*/\n</script>"
+          }
+        ]
+      },
+      {
+        "id": "P3",
+        "name": "index.html（配布する1枚の HTML）",
+        "role": "ビルドで core.js を埋め込んだ、オフラインでそのまま開ける完成品。CSP で通信を禁じ、UI スクリプトから Nanashi.* を呼ぶ。テストもこのファイルを読んで動作確認する。",
+        "files": [
+          "index.html"
+        ],
+        "notes": "",
+        "status": "done",
+        "x": 400,
+        "y": 290,
+        "lastRun": {
+          "at": "2026-11-29T10:51:18.298Z",
+          "mode": "reverse",
+          "notes": "コードから作りました（出典 1 件を照合済み）"
+        },
+        "evidence": [
+          {
+            "file": "index.html",
+            "startLine": 69,
+            "endLine": 70,
+            "quote": "<script id=\"core\">\n// nanashi core — 名簿を使って、文章の中の名前と番号を仮名に置き換え、AI の回答を元に戻す。"
+          }
+        ]
+      },
+      {
+        "id": "P4",
+        "name": "build.mjs（ビルド道具）",
+        "role": "src/index.template.html と src/core.js を読み、/*CORE*/ の場所に core.js の中身を差し込んで、配布用の index.html を書き出す Node スクリプト。",
+        "files": [
+          "tools/build.mjs"
+        ],
+        "notes": "",
+        "status": "done",
+        "x": 40,
+        "y": 60,
+        "lastRun": {
+          "at": "2026-11-29T10:51:18.298Z",
+          "mode": "reverse",
+          "notes": "コードから作りました（出典 1 件を照合済み）"
+        },
+        "evidence": [
+          {
+            "file": "tools/build.mjs",
+            "startLine": 8,
+            "endLine": 8,
+            "quote": "fs.writeFileSync(path.join(root, 'index.html'), tpl.replace('/*CORE*/', () => core.trim()));"
+          }
+        ]
+      },
+      {
+        "id": "P5",
+        "name": "cli.mjs（コマンドライン版）",
+        "role": "src/core.js を require し、mask と restore をファイル入出力で呼べるようにしたコマンドライン道具。テストや代役試験で使う index.html の双子。",
+        "files": [
+          "tools/cli.mjs"
+        ],
+        "notes": "",
+        "status": "done",
+        "x": 40,
+        "y": 290,
+        "lastRun": {
+          "at": "2026-11-29T10:51:18.298Z",
+          "mode": "reverse",
+          "notes": "コードから作りました（出典 1 件を照合済み）"
+        },
+        "evidence": [
+          {
+            "file": "tools/cli.mjs",
+            "startLine": 12,
+            "endLine": 12,
+            "quote": "  const r = N.mask(text, roster, { labelWord: d || '児童' });"
+          }
+        ]
+      },
+      {
+        "id": "P6",
+        "name": "run_tests.mjs（本体テスト）",
+        "role": "index.html から埋め込みの core を取り出し、src/core.js と一致を確認した上で corpus.json を使って仮名化・復元・漏れ検査・通信禁止（CSP・外部読み込み・fetch 等なし）を一通り検証するテスト。",
+        "files": [
+          "tests/run_tests.mjs"
+        ],
+        "notes": "",
+        "status": "done",
+        "x": 40,
+        "y": 520,
+        "lastRun": {
+          "at": "2026-11-29T10:51:18.298Z",
+          "mode": "reverse",
+          "notes": "コードから作りました（出典 1 件を照合済み）"
+        },
+        "evidence": [
+          {
+            "file": "tests/run_tests.mjs",
+            "startLine": 44,
+            "endLine": 44,
+            "quote": "const nan = score(text => N.mask(text, corpus.roster, { labelWord: corpus.labelWord }).text);"
+          }
+        ]
+      },
+      {
+        "id": "P7",
+        "name": "score_trial.mjs（代役データの採点）",
+        "role": "代役が用意した roster.txt・text*.txt・answer_key.json を読み、nanashi の mask を通して「漏れ」「壊れた普通の語」を集計する採点スクリプト。",
+        "files": [
+          "tests/score_trial.mjs"
+        ],
+        "notes": "",
+        "status": "done",
+        "x": 40,
+        "y": 750,
+        "lastRun": {
+          "at": "2026-11-29T10:51:18.298Z",
+          "mode": "reverse",
+          "notes": "コードから作りました（出典 1 件を照合済み）"
+        },
+        "evidence": [
+          {
+            "file": "tests/score_trial.mjs",
+            "startLine": 32,
+            "endLine": 32,
+            "quote": "  const out = N.mask(src, roster, {}).text;"
+          }
+        ]
+      },
+      {
+        "id": "P8",
+        "name": "make_corpus.py（コーパス生成）",
+        "role": "架空の学級名簿と、所見・連絡・記録の日本語 36 文を「text, mustNotRemain, mustRemain」の形にまとめ、tests/corpus.json を書き出す Python スクリプト。",
+        "files": [
+          "tests/make_corpus.py"
+        ],
+        "notes": "",
+        "status": "done",
+        "x": 40,
+        "y": 980,
+        "lastRun": {
+          "at": "2026-11-29T10:51:18.298Z",
+          "mode": "reverse",
+          "notes": "コードから作りました（出典 1 件を照合済み）"
+        },
+        "evidence": [
+          {
+            "file": "tests/make_corpus.py",
+            "startLine": 71,
+            "endLine": 71,
+            "quote": "    out = {\"roster\": ROSTER, \"labelWord\": \"児童\", \"texts\": [{\"text\": t, \"mustNotRemain\": a, \"mustRemain\": b} for t, a, b in T]}"
+          }
+        ]
+      },
+      {
+        "id": "P9",
+        "name": "corpus.json（テスト用のデータ）",
+        "role": "名簿（roster）、置き換え語（labelWord）、各文章ごとの「残ってはいけない文字列（mustNotRemain）」と「残っていてほしい文字列（mustRemain）」を持つテスト入力データ。",
+        "files": [
+          "tests/corpus.json"
+        ],
+        "notes": "",
+        "status": "done",
+        "x": 400,
+        "y": 520,
+        "lastRun": {
+          "at": "2026-11-29T10:51:18.298Z",
+          "mode": "reverse",
+          "notes": "コードから作りました（出典 1 件を照合済み）"
+        },
+        "evidence": [
+          {
+            "file": "tests/corpus.json",
+            "startLine": 3,
+            "endLine": 4,
+            "quote": "  \"labelWord\": \"児童\",\n  \"texts\": ["
+          }
+        ]
+      }
+    ],
+    "links": [
+      {
+        "id": "L1",
+        "from": "P4",
+        "to": "P1",
+        "label": "src/core.js を読み込み /*CORE*/ の場所に流し込む",
+        "evidence": [
+          {
+            "file": "tools/build.mjs",
+            "startLine": 7,
+            "endLine": 7,
+            "quote": "const core = fs.readFileSync(path.join(root, 'src', 'core.js'), 'utf8');",
+            "how": "import"
+          }
+        ]
+      },
+      {
+        "id": "L2",
+        "from": "P4",
+        "to": "P2",
+        "label": "src/index.template.html を骨組みとして読み込む",
+        "evidence": [
+          {
+            "file": "tools/build.mjs",
+            "startLine": 6,
+            "endLine": 6,
+            "quote": "const tpl = fs.readFileSync(path.join(root, 'src', 'index.template.html'), 'utf8');",
+            "how": "import"
+          }
+        ]
+      },
+      {
+        "id": "L3",
+        "from": "P4",
+        "to": "P3",
+        "label": "index.html を書き出す（tpl の /*CORE*/ を core.trim() で置換）",
+        "evidence": [
+          {
+            "file": "tools/build.mjs",
+            "startLine": 8,
+            "endLine": 8,
+            "quote": "fs.writeFileSync(path.join(root, 'index.html'), tpl.replace('/*CORE*/', () => core.trim()));",
+            "how": "import"
+          }
+        ]
+      },
+      {
+        "id": "L4",
+        "from": "P2",
+        "to": "P1",
+        "label": "UI スクリプトから Nanashi.parseRoster / Nanashi.mask / Nanashi.restore / Nanashi.leftovers を呼ぶ",
+        "evidence": [
+          {
+            "file": "src/index.template.html",
+            "startLine": 84,
+            "endLine": 84,
+            "quote": "    last = Nanashi.mask($('input').value, $('roster').value, { labelWord: $('labelWord').value, keepDates: $('keepDates').checked });",
+            "how": "call"
+          }
+        ]
+      },
+      {
+        "id": "L5",
+        "from": "P5",
+        "to": "P1",
+        "label": "require('../src/core.js') で N.mask / N.restore を呼ぶ",
+        "evidence": [
+          {
+            "file": "tools/cli.mjs",
+            "startLine": 7,
+            "endLine": 7,
+            "quote": "const N = require('../src/core.js');",
+            "how": "import"
+          }
+        ]
+      },
+      {
+        "id": "L6",
+        "from": "P6",
+        "to": "P1",
+        "label": "src/core.js を読み、index.html に埋め込まれた core と一致することを確認する",
+        "evidence": [
+          {
+            "file": "tests/run_tests.mjs",
+            "startLine": 20,
+            "endLine": 20,
+            "quote": "const coreSrc = fs.readFileSync(path.join(root, 'src', 'core.js'), 'utf8');",
+            "how": "import"
+          }
+        ]
+      },
+      {
+        "id": "L7",
+        "from": "P6",
+        "to": "P3",
+        "label": "index.html を読み、<script id=\"core\"> の中身を取り出して走らせる（CSP 等も検査）",
+        "evidence": [
+          {
+            "file": "tests/run_tests.mjs",
+            "startLine": 18,
+            "endLine": 19,
+            "quote": "const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');\nconst m = html.match(/<script id=\"core\">([\\s\\S]*?)<\\/script>/);",
+            "how": "import"
+          }
+        ]
+      },
+      {
+        "id": "L8",
+        "from": "P6",
+        "to": "P9",
+        "label": "corpus.json を JSON として読み、roster と texts を使う",
+        "evidence": [
+          {
+            "file": "tests/run_tests.mjs",
+            "startLine": 10,
+            "endLine": 10,
+            "quote": "const corpus = JSON.parse(fs.readFileSync(path.join(here, 'corpus.json'), 'utf8'));",
+            "how": "import"
+          }
+        ]
+      },
+      {
+        "id": "L9",
+        "from": "P7",
+        "to": "P1",
+        "label": "require('../src/core.js') で N.mask / N.parseRoster / N.toHira を呼ぶ",
+        "evidence": [
+          {
+            "file": "tests/score_trial.mjs",
+            "startLine": 9,
+            "endLine": 9,
+            "quote": "const N = require('../src/core.js');",
+            "how": "import"
+          }
+        ]
+      },
+      {
+        "id": "L10",
+        "from": "P8",
+        "to": "P9",
+        "label": "tests/corpus.json を {roster, labelWord, texts} 形式で書き出す",
+        "evidence": [
+          {
+            "file": "tests/make_corpus.py",
+            "startLine": 72,
+            "endLine": 73,
+            "quote": "    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'corpus.json')\n    with open(p, 'w', encoding='utf-8') as f:",
+            "how": "import"
+          }
+        ]
+      }
+    ],
+    "sharedItems": [
+      {
+        "text": "Nanashi/N API：{ parseRoster, buildVariants, mask, restore, leftovers, myNumberValid, toHira, toKata } — core.js が公開し、UI（template.html・index.html）と Node の道具（cli.mjs・run_tests.mjs・score_trial.mjs）が共通に呼ぶ",
+        "evidence": [
+          {
+            "file": "src/core.js",
+            "startLine": 322,
+            "endLine": 323,
+            "quote": "  var api = { parseRoster: parseRoster, buildVariants: buildVariants, mask: mask, restore: restore, leftovers: leftovers,\n    myNumberValid: myNumberValid, toHira: toHira, toKata: toKata };"
+          }
+        ]
+      },
+      {
+        "text": "名簿のテキスト形式：1行につき「氏名,ふりがな,呼び名,…」をタブ・半角カンマ・全角カンマで区切る（空列は捨てる）。make_corpus.py が書く名簿も、index.html の placeholder も同じ並び",
+        "evidence": [
+          {
+            "file": "src/core.js",
+            "startLine": 37,
+            "endLine": 37,
+            "quote": "      var cols = line.split(/\\t|,|，/).map(function (c) { return c.trim(); }).filter(function (c) { return c !== ''; });"
+          }
+        ]
+      },
+      {
+        "text": "ビルド合印：<script id=\"core\"> の中の /*CORE*/ を build.mjs が core.js で置き換え、run_tests.mjs も同じ <script id=\"core\"> 枠から core を取り出す",
+        "evidence": [
+          {
+            "file": "src/index.template.html",
+            "startLine": 69,
+            "endLine": 71,
+            "quote": "<script id=\"core\">\n/*CORE*/\n</script>"
+          }
+        ]
+      },
+      {
+        "text": "corpus.json の構造：{ roster, labelWord, texts: [{text, mustNotRemain, mustRemain}] }。make_corpus.py が書き、run_tests.mjs が各フィールドを読む",
+        "evidence": [
+          {
+            "file": "tests/make_corpus.py",
+            "startLine": 71,
+            "endLine": 71,
+            "quote": "    out = {\"roster\": ROSTER, \"labelWord\": \"児童\", \"texts\": [{\"text\": t, \"mustNotRemain\": a, \"mustRemain\": b} for t, a, b in T]}"
+          }
+        ]
+      }
+    ],
+    "unverified": [
+      {
+        "kind": "link",
+        "from": "P3",
+        "to": "P1",
+        "fromName": "index.html（配布する1枚の HTML）",
+        "toName": "core.js（置き換え・復元のエンジン）",
+        "label": "埋め込まれた Nanashi.mask / Nanashi.restore / Nanashi.parseRoster / Nanashi.leftovers を UI から呼ぶ",
+        "reason": "引用の中に、「core.js（置き換え・復元のエンジン）」を読み込む・呼ぶ記述が見つかりません",
+        "evidence": [
+          {
+            "file": "index.html",
+            "startLine": 409,
+            "endLine": 409,
+            "quote": "    last = Nanashi.mask($('input').value, $('roster').value, { labelWord: $('labelWord').value, keepDates: $('keepDates').checked });",
+            "ok": false,
+            "reason": "引用の中に、「core.js（置き換え・復元のエンジン）」を読み込む・呼ぶ記述が見つかりません"
+          }
+        ]
+      }
+    ],
+    "reverse": {
+      "at": "2026-11-29T10:51:18.298Z",
+      "counts": {
+        "panels": {
+          "proposed": 9,
+          "kept": 9,
+          "dropped": 0
+        },
+        "links": {
+          "proposed": 11,
+          "kept": 10,
+          "dropped": 1
+        },
+        "shared": {
+          "proposed": 4,
+          "kept": 4,
+          "dropped": 0
+        },
+        "evidence": {
+          "proposed": 24,
+          "valid": 23
+        }
+      },
+      "model": "claude-opus-4-7[1m]",
+      "usage": {
+        "input": 17,
+        "cacheWrite": 42824,
+        "cacheRead": 649483,
+        "output": 34327,
+        "turns": 12,
+        "costUsd": 1.4506515000000002
+      }
+    },
+    "usage": {
+      "input": 17,
+      "cacheWrite": 42824,
+      "cacheRead": 649483,
+      "output": 34327,
+      "turns": 12,
+      "costUsd": 1.4506515000000002,
+      "runs": 1
+    }
+  },
+  "raw": {
+    "title": "nanashi（名無し）",
+    "summary": "名簿にある名前・電話・メール・住所・マイナンバーなどを「児童A」「〔電話1〕」等の仮名に置き換え、AI の回答を元の表記に戻す、通信しない1枚の HTML アプリ。",
+    "stack": "素の HTML + JavaScript（ブラウザと Node の両方で動く core.js）。ビルド・CLI・テストは Node、テスト用コーパスの生成は Python。",
+    "panels": [
+      {
+        "id": "P1",
+        "name": "core.js（置き換え・復元のエンジン）",
+        "role": "parseRoster / buildVariants / mask / restore / leftovers / myNumberValid などを定義し、ブラウザでは Nanashi、Node では module.exports として公開する本体コード。",
+        "files": [
+          "src/core.js"
+        ],
+        "evidence": [
+          {
+            "file": "src/core.js",
+            "startLine": 322,
+            "endLine": 323,
+            "quote": "  var api = { parseRoster: parseRoster, buildVariants: buildVariants, mask: mask, restore: restore, leftovers: leftovers,\n    myNumberValid: myNumberValid, toHira: toHira, toKata: toKata };"
+          }
+        ]
+      },
+      {
+        "id": "P2",
+        "name": "index.template.html（UI テンプレート）",
+        "role": "名簿・入力・伏せた結果・AI 回答の 4 枠からなる画面と、Nanashi.* を呼ぶ UI スクリプトを持つテンプレート。<script id=\"core\"> の中の /*CORE*/ にビルド時 core.js が差し込まれる。",
+        "files": [
+          "src/index.template.html"
+        ],
+        "evidence": [
+          {
+            "file": "src/index.template.html",
+            "startLine": 69,
+            "endLine": 71,
+            "quote": "<script id=\"core\">\n/*CORE*/\n</script>"
+          }
+        ]
+      },
+      {
+        "id": "P3",
+        "name": "index.html（配布する1枚の HTML）",
+        "role": "ビルドで core.js を埋め込んだ、オフラインでそのまま開ける完成品。CSP で通信を禁じ、UI スクリプトから Nanashi.* を呼ぶ。テストもこのファイルを読んで動作確認する。",
+        "files": [
+          "index.html"
+        ],
+        "evidence": [
+          {
+            "file": "index.html",
+            "startLine": 69,
+            "endLine": 70,
+            "quote": "<script id=\"core\">\n// nanashi core — 名簿を使って、文章の中の名前と番号を仮名に置き換え、AI の回答を元に戻す。"
+          }
+        ]
+      },
+      {
+        "id": "P4",
+        "name": "build.mjs（ビルド道具）",
+        "role": "src/index.template.html と src/core.js を読み、/*CORE*/ の場所に core.js の中身を差し込んで、配布用の index.html を書き出す Node スクリプト。",
+        "files": [
+          "tools/build.mjs"
+        ],
+        "evidence": [
+          {
+            "file": "tools/build.mjs",
+            "startLine": 8,
+            "endLine": 8,
+            "quote": "fs.writeFileSync(path.join(root, 'index.html'), tpl.replace('/*CORE*/', () => core.trim()));"
+          }
+        ]
+      },
+      {
+        "id": "P5",
+        "name": "cli.mjs（コマンドライン版）",
+        "role": "src/core.js を require し、mask と restore をファイル入出力で呼べるようにしたコマンドライン道具。テストや代役試験で使う index.html の双子。",
+        "files": [
+          "tools/cli.mjs"
+        ],
+        "evidence": [
+          {
+            "file": "tools/cli.mjs",
+            "startLine": 12,
+            "endLine": 12,
+            "quote": "  const r = N.mask(text, roster, { labelWord: d || '児童' });"
+          }
+        ]
+      },
+      {
+        "id": "P6",
+        "name": "run_tests.mjs（本体テスト）",
+        "role": "index.html から埋め込みの core を取り出し、src/core.js と一致を確認した上で corpus.json を使って仮名化・復元・漏れ検査・通信禁止（CSP・外部読み込み・fetch 等なし）を一通り検証するテスト。",
+        "files": [
+          "tests/run_tests.mjs"
+        ],
+        "evidence": [
+          {
+            "file": "tests/run_tests.mjs",
+            "startLine": 44,
+            "endLine": 44,
+            "quote": "const nan = score(text => N.mask(text, corpus.roster, { labelWord: corpus.labelWord }).text);"
+          }
+        ]
+      },
+      {
+        "id": "P7",
+        "name": "score_trial.mjs（代役データの採点）",
+        "role": "代役が用意した roster.txt・text*.txt・answer_key.json を読み、nanashi の mask を通して「漏れ」「壊れた普通の語」を集計する採点スクリプト。",
+        "files": [
+          "tests/score_trial.mjs"
+        ],
+        "evidence": [
+          {
+            "file": "tests/score_trial.mjs",
+            "startLine": 32,
+            "endLine": 32,
+            "quote": "  const out = N.mask(src, roster, {}).text;"
+          }
+        ]
+      },
+      {
+        "id": "P8",
+        "name": "make_corpus.py（コーパス生成）",
+        "role": "架空の学級名簿と、所見・連絡・記録の日本語 36 文を「text, mustNotRemain, mustRemain」の形にまとめ、tests/corpus.json を書き出す Python スクリプト。",
+        "files": [
+          "tests/make_corpus.py"
+        ],
+        "evidence": [
+          {
+            "file": "tests/make_corpus.py",
+            "startLine": 71,
+            "endLine": 71,
+            "quote": "    out = {\"roster\": ROSTER, \"labelWord\": \"児童\", \"texts\": [{\"text\": t, \"mustNotRemain\": a, \"mustRemain\": b} for t, a, b in T]}"
+          }
+        ]
+      },
+      {
+        "id": "P9",
+        "name": "corpus.json（テスト用のデータ）",
+        "role": "名簿（roster）、置き換え語（labelWord）、各文章ごとの「残ってはいけない文字列（mustNotRemain）」と「残っていてほしい文字列（mustRemain）」を持つテスト入力データ。",
+        "files": [
+          "tests/corpus.json"
+        ],
+        "evidence": [
+          {
+            "file": "tests/corpus.json",
+            "startLine": 3,
+            "endLine": 4,
+            "quote": "  \"labelWord\": \"児童\",\n  \"texts\": ["
+          }
+        ]
+      }
+    ],
+    "links": [
+      {
+        "from": "P4",
+        "to": "P1",
+        "label": "src/core.js を読み込み /*CORE*/ の場所に流し込む",
+        "evidence": [
+          {
+            "file": "tools/build.mjs",
+            "startLine": 7,
+            "endLine": 7,
+            "quote": "const core = fs.readFileSync(path.join(root, 'src', 'core.js'), 'utf8');"
+          }
+        ]
+      },
+      {
+        "from": "P4",
+        "to": "P2",
+        "label": "src/index.template.html を骨組みとして読み込む",
+        "evidence": [
+          {
+            "file": "tools/build.mjs",
+            "startLine": 6,
+            "endLine": 6,
+            "quote": "const tpl = fs.readFileSync(path.join(root, 'src', 'index.template.html'), 'utf8');"
+          }
+        ]
+      },
+      {
+        "from": "P4",
+        "to": "P3",
+        "label": "index.html を書き出す（tpl の /*CORE*/ を core.trim() で置換）",
+        "evidence": [
+          {
+            "file": "tools/build.mjs",
+            "startLine": 8,
+            "endLine": 8,
+            "quote": "fs.writeFileSync(path.join(root, 'index.html'), tpl.replace('/*CORE*/', () => core.trim()));"
+          }
+        ]
+      },
+      {
+        "from": "P2",
+        "to": "P1",
+        "label": "UI スクリプトから Nanashi.parseRoster / Nanashi.mask / Nanashi.restore / Nanashi.leftovers を呼ぶ",
+        "evidence": [
+          {
+            "file": "src/index.template.html",
+            "startLine": 84,
+            "endLine": 84,
+            "quote": "    last = Nanashi.mask($('input').value, $('roster').value, { labelWord: $('labelWord').value, keepDates: $('keepDates').checked });"
+          }
+        ]
+      },
+      {
+        "from": "P3",
+        "to": "P1",
+        "label": "埋め込まれた Nanashi.mask / Nanashi.restore / Nanashi.parseRoster / Nanashi.leftovers を UI から呼ぶ",
+        "evidence": [
+          {
+            "file": "index.html",
+            "startLine": 409,
+            "endLine": 409,
+            "quote": "    last = Nanashi.mask($('input').value, $('roster').value, { labelWord: $('labelWord').value, keepDates: $('keepDates').checked });"
+          }
+        ]
+      },
+      {
+        "from": "P5",
+        "to": "P1",
+        "label": "require('../src/core.js') で N.mask / N.restore を呼ぶ",
+        "evidence": [
+          {
+            "file": "tools/cli.mjs",
+            "startLine": 7,
+            "endLine": 7,
+            "quote": "const N = require('../src/core.js');"
+          }
+        ]
+      },
+      {
+        "from": "P6",
+        "to": "P1",
+        "label": "src/core.js を読み、index.html に埋め込まれた core と一致することを確認する",
+        "evidence": [
+          {
+            "file": "tests/run_tests.mjs",
+            "startLine": 20,
+            "endLine": 20,
+            "quote": "const coreSrc = fs.readFileSync(path.join(root, 'src', 'core.js'), 'utf8');"
+          }
+        ]
+      },
+      {
+        "from": "P6",
+        "to": "P3",
+        "label": "index.html を読み、<script id=\"core\"> の中身を取り出して走らせる（CSP 等も検査）",
+        "evidence": [
+          {
+            "file": "tests/run_tests.mjs",
+            "startLine": 18,
+            "endLine": 19,
+            "quote": "const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');\nconst m = html.match(/<script id=\"core\">([\\s\\S]*?)<\\/script>/);"
+          }
+        ]
+      },
+      {
+        "from": "P6",
+        "to": "P9",
+        "label": "corpus.json を JSON として読み、roster と texts を使う",
+        "evidence": [
+          {
+            "file": "tests/run_tests.mjs",
+            "startLine": 10,
+            "endLine": 10,
+            "quote": "const corpus = JSON.parse(fs.readFileSync(path.join(here, 'corpus.json'), 'utf8'));"
+          }
+        ]
+      },
+      {
+        "from": "P7",
+        "to": "P1",
+        "label": "require('../src/core.js') で N.mask / N.parseRoster / N.toHira を呼ぶ",
+        "evidence": [
+          {
+            "file": "tests/score_trial.mjs",
+            "startLine": 9,
+            "endLine": 9,
+            "quote": "const N = require('../src/core.js');"
+          }
+        ]
+      },
+      {
+        "from": "P8",
+        "to": "P9",
+        "label": "tests/corpus.json を {roster, labelWord, texts} 形式で書き出す",
+        "evidence": [
+          {
+            "file": "tests/make_corpus.py",
+            "startLine": 72,
+            "endLine": 73,
+            "quote": "    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'corpus.json')\n    with open(p, 'w', encoding='utf-8') as f:"
+          }
+        ]
+      }
+    ],
+    "shared": [
+      {
+        "text": "Nanashi/N API：{ parseRoster, buildVariants, mask, restore, leftovers, myNumberValid, toHira, toKata } — core.js が公開し、UI（template.html・index.html）と Node の道具（cli.mjs・run_tests.mjs・score_trial.mjs）が共通に呼ぶ",
+        "evidence": [
+          {
+            "file": "src/core.js",
+            "startLine": 322,
+            "endLine": 323,
+            "quote": "  var api = { parseRoster: parseRoster, buildVariants: buildVariants, mask: mask, restore: restore, leftovers: leftovers,\n    myNumberValid: myNumberValid, toHira: toHira, toKata: toKata };"
+          }
+        ]
+      },
+      {
+        "text": "名簿のテキスト形式：1行につき「氏名,ふりがな,呼び名,…」をタブ・半角カンマ・全角カンマで区切る（空列は捨てる）。make_corpus.py が書く名簿も、index.html の placeholder も同じ並び",
+        "evidence": [
+          {
+            "file": "src/core.js",
+            "startLine": 37,
+            "endLine": 37,
+            "quote": "      var cols = line.split(/\\t|,|，/).map(function (c) { return c.trim(); }).filter(function (c) { return c !== ''; });"
+          }
+        ]
+      },
+      {
+        "text": "ビルド合印：<script id=\"core\"> の中の /*CORE*/ を build.mjs が core.js で置き換え、run_tests.mjs も同じ <script id=\"core\"> 枠から core を取り出す",
+        "evidence": [
+          {
+            "file": "src/index.template.html",
+            "startLine": 69,
+            "endLine": 71,
+            "quote": "<script id=\"core\">\n/*CORE*/\n</script>"
+          }
+        ]
+      },
+      {
+        "text": "corpus.json の構造：{ roster, labelWord, texts: [{text, mustNotRemain, mustRemain}] }。make_corpus.py が書き、run_tests.mjs が各フィールドを読む",
+        "evidence": [
+          {
+            "file": "tests/make_corpus.py",
+            "startLine": 71,
+            "endLine": 71,
+            "quote": "    out = {\"roster\": ROSTER, \"labelWord\": \"児童\", \"texts\": [{\"text\": t, \"mustNotRemain\": a, \"mustRemain\": b} for t, a, b in T]}"
+          }
+        ]
+      }
+    ]
+  }
+}

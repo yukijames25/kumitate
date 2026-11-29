@@ -1,0 +1,22 @@
+{
+  "doc": "diagram.md",
+  "docChars": 11365,
+  "answers": {
+    "Q1": "src/core.js, src/index.template.html",
+    "Q2": "index.html",
+    "Q3": "src/index.template.html, index.html, tools/build.mjs, tools/cli.mjs, tests/run_tests.mjs, tests/score_trial.mjs",
+    "Q4": "tests/corpus.json",
+    "Q5": "Nanashi.mask, Nanashi.parseRoster",
+    "Q6": "mask, restore"
+  },
+  "text": "{\"Q1\": \"src/core.js, src/index.template.html\", \"Q2\": \"index.html\", \"Q3\": \"src/index.template.html, index.html, tools/build.mjs, tools/cli.mjs, tests/run_tests.mjs, tests/score_trial.mjs\", \"Q4\": \"tests/corpus.json\", \"Q5\": \"Nanashi.mask, Nanashi.parseRoster\", \"Q6\": \"mask, restore\"}",
+  "usage": {
+    "input": 6,
+    "cacheWrite": 22576,
+    "cacheRead": 21757,
+    "output": 151,
+    "turns": 1,
+    "costUsd": 0.1557835
+  },
+  "model": "claude-opus-4-7[1m]"
+}

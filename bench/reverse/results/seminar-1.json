@@ -1,0 +1,1038 @@
+{
+  "name": "seminar",
+  "rep": "1",
+  "at": "2026-11-29T10:36:57.668Z",
+  "seconds": 181,
+  "model": "claude-opus-4-7[1m]",
+  "usage": {
+    "input": 7,
+    "cacheWrite": 28345,
+    "cacheRead": 60318,
+    "output": 15604,
+    "turns": 8,
+    "costUsd": 0.59745025
+  },
+  "score": {
+    "panels": {
+      "diagram": 7,
+      "correct": 7,
+      "optional": 0,
+      "notInKey": [],
+      "missingFile": [],
+      "keyRequired": 6,
+      "recalled": 6,
+      "missed": [],
+      "precision": 1,
+      "recall": 1
+    },
+    "links": {
+      "diagram": 10,
+      "correct": 7,
+      "optional": 3,
+      "notInKey": [],
+      "keyRequired": 7,
+      "recalled": 7,
+      "missed": [],
+      "precision": 1,
+      "recall": 1
+    },
+    "coverage": 1,
+    "invented": 0,
+    "checker": {
+      "panels": {
+        "proposed": 7,
+        "kept": 7,
+        "dropped": 0
+      },
+      "links": {
+        "proposed": 10,
+        "kept": 10,
+        "dropped": 0
+      },
+      "shared": {
+        "proposed": 7,
+        "kept": 7,
+        "dropped": 0
+      },
+      "evidence": {
+        "proposed": 39,
+        "valid": 39
+      }
+    },
+    "unverified": []
+  },
+  "design": {
+    "version": 1,
+    "title": "ゼミ文庫",
+    "summary": "ゼミ内で本を登録・貸出・返却する小さな蔵書管理アプリ",
+    "stack": "Node.js 標準 http モジュール、JSON ファイル保存、素の HTML/JavaScript（ビルドなし）",
+    "shared": "GET /api/books → Book[]（本の配列を JSON で返す）\nPOST /api/books {title, author} → Book（title と author は必須）\nPOST /api/loans {bookId, borrower} → Book（貸出中なら 409）\nPOST /api/returns {bookId} → Book（borrower と dueDate を null に戻す）\nBook の形: { id, title, author, borrower, dueDate }（未貸出時は borrower/dueDate が null）\n本データの保存先は data/books.json（環境変数 DATA_FILE で上書き可、JSON 配列）\n返却期限は貸出日から 14 日後、YYYY-MM-DD 形式の文字列",
+    "panels": [
+      {
+        "id": "P1",
+        "name": "HTTPサーバー・APIルーター",
+        "role": "ポートで待受け、/api/* を JSON API として処理、それ以外は public/ の静的ファイルを配信する",
+        "files": [
+          "server.js"
+        ],
+        "notes": "",
+        "status": "done",
+        "x": 2200,
+        "y": 60,
+        "lastRun": {
+          "at": "2026-11-29T10:36:57.665Z",
+          "mode": "reverse",
+          "notes": "コードから作りました（出典 2 件を照合済み）"
+        },
+        "evidence": [
+          {
+            "file": "server.js",
+            "startLine": 84,
+            "endLine": 85,
+            "quote": "async function handleApi(req, res, url) {\n  if (url.pathname === '/api/books' && req.method === 'GET') {"
+          },
+          {
+            "file": "server.js",
+            "startLine": 170,
+            "endLine": 170,
+            "quote": "const server = http.createServer(async (req, res) => {"
+          }
+        ]
+      },
+      {
+        "id": "P2",
+        "name": "本データの読み書き",
+        "role": "data/books.json を JSON 配列として読み込み・保存する永続化レイヤ",
+        "files": [
+          "store.js"
+        ],
+        "notes": "",
+        "status": "done",
+        "x": 1480,
+        "y": 60,
+        "lastRun": {
+          "at": "2026-11-29T10:36:57.665Z",
+          "mode": "reverse",
+          "notes": "コードから作りました（出典 2 件を照合済み）"
+        },
+        "evidence": [
+          {
+            "file": "store.js",
+            "startLine": 10,
+            "endLine": 10,
+            "quote": "function load() {"
+          },
+          {
+            "file": "store.js",
+            "startLine": 22,
+            "endLine": 22,
+            "quote": "function save(books) {"
+          }
+        ]
+      },
+      {
+        "id": "P3",
+        "name": "業務ルール",
+        "role": "貸出可否判定（canBorrow）と、返却期限の計算（dueDateFrom: 14日後）",
+        "files": [
+          "rules.js"
+        ],
+        "notes": "",
+        "status": "done",
+        "x": 1480,
+        "y": 290,
+        "lastRun": {
+          "at": "2026-11-29T10:36:57.665Z",
+          "mode": "reverse",
+          "notes": "コードから作りました（出典 2 件を照合済み）"
+        },
+        "evidence": [
+          {
+            "file": "rules.js",
+            "startLine": 3,
+            "endLine": 3,
+            "quote": "function canBorrow(book) {"
+          },
+          {
+            "file": "rules.js",
+            "startLine": 12,
+            "endLine": 12,
+            "quote": "function dueDateFrom(date) {"
+          }
+        ]
+      },
+      {
+        "id": "P4",
+        "name": "テスト",
+        "role": "rules・store の単体テストと、サーバーに HTTP リクエストを投げる結合テスト",
+        "files": [
+          "test.js"
+        ],
+        "notes": "",
+        "status": "done",
+        "x": 40,
+        "y": 60,
+        "lastRun": {
+          "at": "2026-11-29T10:36:57.665Z",
+          "mode": "reverse",
+          "notes": "コードから作りました（出典 2 件を照合済み）"
+        },
+        "evidence": [
+          {
+            "file": "test.js",
+            "startLine": 24,
+            "endLine": 24,
+            "quote": "assert.strictEqual(rules.canBorrow({ borrower: null }), true, 'null borrower => can borrow');"
+          },
+          {
+            "file": "test.js",
+            "startLine": 50,
+            "endLine": 50,
+            "quote": "const server = require('./server');"
+          }
+        ]
+      },
+      {
+        "id": "P5",
+        "name": "一覧画面のフロントスクリプト",
+        "role": "/api/books を取得して本一覧を描画し、借りる／返すボタン操作で /api/loans・/api/returns を呼ぶ",
+        "files": [
+          "public/app.js"
+        ],
+        "notes": "",
+        "status": "done",
+        "x": 1840,
+        "y": 60,
+        "lastRun": {
+          "at": "2026-11-29T10:36:57.665Z",
+          "mode": "reverse",
+          "notes": "コードから作りました（出典 1 件を照合済み）"
+        },
+        "evidence": [
+          {
+            "file": "public/app.js",
+            "startLine": 15,
+            "endLine": 16,
+            "quote": "async function fetchBooks() {\n  const res = await fetch('/api/books');"
+          }
+        ]
+      },
+      {
+        "id": "P6",
+        "name": "一覧ページ（HTML シェル）",
+        "role": "ゼミ文庫のトップページ。ヘッダと一覧コンテナを置き、app.js を読み込む",
+        "files": [
+          "public/index.html"
+        ],
+        "notes": "",
+        "status": "done",
+        "x": 1480,
+        "y": 520,
+        "lastRun": {
+          "at": "2026-11-29T10:36:57.665Z",
+          "mode": "reverse",
+          "notes": "コードから作りました（出典 2 件を照合済み）"
+        },
+        "evidence": [
+          {
+            "file": "public/index.html",
+            "startLine": 6,
+            "endLine": 6,
+            "quote": "<title>ゼミ文庫</title>"
+          },
+          {
+            "file": "public/index.html",
+            "startLine": 119,
+            "endLine": 119,
+            "quote": "  <div id=\"list\"></div>"
+          }
+        ]
+      },
+      {
+        "id": "P7",
+        "name": "本を登録する画面",
+        "role": "タイトルと著者を入力するフォームと、POST /api/books を送る埋め込みスクリプトを持つページ",
+        "files": [
+          "public/add.html"
+        ],
+        "notes": "",
+        "status": "done",
+        "x": 1840,
+        "y": 290,
+        "lastRun": {
+          "at": "2026-11-29T10:36:57.665Z",
+          "mode": "reverse",
+          "notes": "コードから作りました（出典 2 件を照合済み）"
+        },
+        "evidence": [
+          {
+            "file": "public/add.html",
+            "startLine": 6,
+            "endLine": 6,
+            "quote": "<title>本を登録 — ゼミ文庫</title>"
+          },
+          {
+            "file": "public/add.html",
+            "startLine": 75,
+            "endLine": 75,
+            "quote": "  <form id=\"form\">"
+          }
+        ]
+      }
+    ],
+    "links": [
+      {
+        "id": "L1",
+        "from": "P1",
+        "to": "P2",
+        "label": "require('./store'); store.load() / store.save(books)",
+        "evidence": [
+          {
+            "file": "server.js",
+            "startLine": 9,
+            "endLine": 9,
+            "quote": "const store = require('./store');",
+            "how": "import"
+          },
+          {
+            "file": "server.js",
+            "startLine": 86,
+            "endLine": 86,
+            "quote": "    const books = store.load();",
+            "how": "call"
+          },
+          {
+            "file": "server.js",
+            "startLine": 111,
+            "endLine": 111,
+            "quote": "    store.save(books);",
+            "how": "call"
+          }
+        ]
+      },
+      {
+        "id": "L2",
+        "from": "P1",
+        "to": "P3",
+        "label": "require('./rules'); rules.canBorrow(book) / rules.dueDateFrom(new Date())",
+        "evidence": [
+          {
+            "file": "server.js",
+            "startLine": 8,
+            "endLine": 8,
+            "quote": "const rules = require('./rules');",
+            "how": "import"
+          },
+          {
+            "file": "server.js",
+            "startLine": 133,
+            "endLine": 133,
+            "quote": "    if (!rules.canBorrow(book)) {",
+            "how": "call"
+          },
+          {
+            "file": "server.js",
+            "startLine": 137,
+            "endLine": 137,
+            "quote": "      book.dueDate = rules.dueDateFrom(new Date());",
+            "how": "call"
+          }
+        ]
+      },
+      {
+        "id": "L3",
+        "from": "P1",
+        "to": "P6",
+        "label": "GET / のとき urlPath を '/index.html' に差し替えて配信",
+        "evidence": [
+          {
+            "file": "server.js",
+            "startLine": 63,
+            "endLine": 63,
+            "quote": "  if (urlPath === '/') urlPath = '/index.html';",
+            "how": "import"
+          }
+        ]
+      },
+      {
+        "id": "L4",
+        "from": "P4",
+        "to": "P1",
+        "label": "require('./server') と HTTP 経由で /api/books・/api/loans・/api/returns を検証",
+        "evidence": [
+          {
+            "file": "test.js",
+            "startLine": 50,
+            "endLine": 50,
+            "quote": "const server = require('./server');",
+            "how": "import"
+          }
+        ]
+      },
+      {
+        "id": "L5",
+        "from": "P4",
+        "to": "P2",
+        "label": "require('./store'); store.save() / store.load() のラウンドトリップ検証",
+        "evidence": [
+          {
+            "file": "test.js",
+            "startLine": 15,
+            "endLine": 15,
+            "quote": "const store = require('./store');",
+            "how": "import"
+          }
+        ]
+      },
+      {
+        "id": "L6",
+        "from": "P4",
+        "to": "P3",
+        "label": "require('./rules'); rules.canBorrow / rules.dueDateFrom の検証",
+        "evidence": [
+          {
+            "file": "test.js",
+            "startLine": 14,
+            "endLine": 14,
+            "quote": "const rules = require('./rules');",
+            "how": "import"
+          }
+        ]
+      },
+      {
+        "id": "L7",
+        "from": "P5",
+        "to": "P1",
+        "label": "fetch('/api/books') / fetch('/api/loans') / fetch('/api/returns')",
+        "evidence": [
+          {
+            "file": "public/app.js",
+            "startLine": 16,
+            "endLine": 16,
+            "quote": "  const res = await fetch('/api/books');",
+            "how": "http"
+          },
+          {
+            "file": "public/app.js",
+            "startLine": 64,
+            "endLine": 64,
+            "quote": "  const res = await fetch('/api/loans', {",
+            "how": "http"
+          },
+          {
+            "file": "public/app.js",
+            "startLine": 78,
+            "endLine": 78,
+            "quote": "  const res = await fetch('/api/returns', {",
+            "how": "http"
+          }
+        ]
+      },
+      {
+        "id": "L8",
+        "from": "P6",
+        "to": "P5",
+        "label": "<script src=\"/app.js\">",
+        "evidence": [
+          {
+            "file": "public/index.html",
+            "startLine": 121,
+            "endLine": 121,
+            "quote": "<script src=\"/app.js\"></script>",
+            "how": "import"
+          }
+        ]
+      },
+      {
+        "id": "L9",
+        "from": "P6",
+        "to": "P7",
+        "label": "<a href=\"/add.html\">＋ 本を登録</a>",
+        "evidence": [
+          {
+            "file": "public/index.html",
+            "startLine": 115,
+            "endLine": 115,
+            "quote": "  <a href=\"/add.html\">＋ 本を登録</a>",
+            "how": "import"
+          }
+        ]
+      },
+      {
+        "id": "L10",
+        "from": "P7",
+        "to": "P1",
+        "label": "fetch('/api/books', { method: 'POST', body: JSON({title, author}) })",
+        "evidence": [
+          {
+            "file": "public/add.html",
+            "startLine": 103,
+            "endLine": 103,
+            "quote": "      const res = await fetch('/api/books', {",
+            "how": "http"
+          }
+        ]
+      }
+    ],
+    "sharedItems": [
+      {
+        "text": "GET /api/books → Book[]（本の配列を JSON で返す）",
+        "evidence": [
+          {
+            "file": "server.js",
+            "startLine": 85,
+            "endLine": 87,
+            "quote": "  if (url.pathname === '/api/books' && req.method === 'GET') {\n    const books = store.load();\n    return sendJson(res, 200, books);"
+          }
+        ]
+      },
+      {
+        "text": "POST /api/books {title, author} → Book（title と author は必須）",
+        "evidence": [
+          {
+            "file": "server.js",
+            "startLine": 90,
+            "endLine": 90,
+            "quote": "  if (url.pathname === '/api/books' && req.method === 'POST') {"
+          },
+          {
+            "file": "server.js",
+            "startLine": 99,
+            "endLine": 101,
+            "quote": "    if (!title || !author) {\n      return sendJson(res, 400, { error: 'title and author are required' });\n    }"
+          }
+        ]
+      },
+      {
+        "text": "POST /api/loans {bookId, borrower} → Book（貸出中なら 409）",
+        "evidence": [
+          {
+            "file": "server.js",
+            "startLine": 115,
+            "endLine": 115,
+            "quote": "  if (url.pathname === '/api/loans' && req.method === 'POST') {"
+          },
+          {
+            "file": "server.js",
+            "startLine": 133,
+            "endLine": 135,
+            "quote": "    if (!rules.canBorrow(book)) {\n      return sendJson(res, 409, { error: 'already borrowed' });\n    }"
+          }
+        ]
+      },
+      {
+        "text": "POST /api/returns {bookId} → Book（borrower と dueDate を null に戻す）",
+        "evidence": [
+          {
+            "file": "server.js",
+            "startLine": 143,
+            "endLine": 143,
+            "quote": "  if (url.pathname === '/api/returns' && req.method === 'POST') {"
+          },
+          {
+            "file": "server.js",
+            "startLine": 160,
+            "endLine": 162,
+            "quote": "    book.borrower = null;\n    book.dueDate = null;\n    books[idx] = book;"
+          }
+        ]
+      },
+      {
+        "text": "Book の形: { id, title, author, borrower, dueDate }（未貸出時は borrower/dueDate が null）",
+        "evidence": [
+          {
+            "file": "server.js",
+            "startLine": 103,
+            "endLine": 109,
+            "quote": "    const book = {\n      id: crypto.randomUUID(),\n      title,"
+          }
+        ]
+      },
+      {
+        "text": "本データの保存先は data/books.json（環境変数 DATA_FILE で上書き可、JSON 配列）",
+        "evidence": [
+          {
+            "file": "store.js",
+            "startLine": 7,
+            "endLine": 7,
+            "quote": "  return process.env.DATA_FILE || path.join('data', 'books.json');"
+          }
+        ]
+      },
+      {
+        "text": "返却期限は貸出日から 14 日後、YYYY-MM-DD 形式の文字列",
+        "evidence": [
+          {
+            "file": "rules.js",
+            "startLine": 17,
+            "endLine": 21,
+            "quote": "  base.setDate(base.getDate() + 14);\n  const y = base.getFullYear();\n  const m = pad2(base.getMonth() + 1);"
+          }
+        ]
+      }
+    ],
+    "unverified": [],
+    "reverse": {
+      "at": "2026-11-29T10:36:57.665Z",
+      "counts": {
+        "panels": {
+          "proposed": 7,
+          "kept": 7,
+          "dropped": 0
+        },
+        "links": {
+          "proposed": 10,
+          "kept": 10,
+          "dropped": 0
+        },
+        "shared": {
+          "proposed": 7,
+          "kept": 7,
+          "dropped": 0
+        },
+        "evidence": {
+          "proposed": 39,
+          "valid": 39
+        }
+      },
+      "model": "claude-opus-4-7[1m]",
+      "usage": {
+        "input": 7,
+        "cacheWrite": 28345,
+        "cacheRead": 60318,
+        "output": 15604,
+        "turns": 8,
+        "costUsd": 0.59745025
+      }
+    },
+    "usage": {
+      "input": 7,
+      "cacheWrite": 28345,
+      "cacheRead": 60318,
+      "output": 15604,
+      "turns": 8,
+      "costUsd": 0.59745025,
+      "runs": 1
+    }
+  },
+  "raw": {
+    "title": "ゼミ文庫",
+    "summary": "ゼミ内で本を登録・貸出・返却する小さな蔵書管理アプリ",
+    "stack": "Node.js 標準 http モジュール、JSON ファイル保存、素の HTML/JavaScript（ビルドなし）",
+    "panels": [
+      {
+        "id": "P1",
+        "name": "HTTPサーバー・APIルーター",
+        "role": "ポートで待受け、/api/* を JSON API として処理、それ以外は public/ の静的ファイルを配信する",
+        "files": [
+          "server.js"
+        ],
+        "evidence": [
+          {
+            "file": "server.js",
+            "startLine": 84,
+            "endLine": 85,
+            "quote": "async function handleApi(req, res, url) {\n  if (url.pathname === '/api/books' && req.method === 'GET') {"
+          },
+          {
+            "file": "server.js",
+            "startLine": 170,
+            "endLine": 170,
+            "quote": "const server = http.createServer(async (req, res) => {"
+          }
+        ]
+      },
+      {
+        "id": "P2",
+        "name": "本データの読み書き",
+        "role": "data/books.json を JSON 配列として読み込み・保存する永続化レイヤ",
+        "files": [
+          "store.js"
+        ],
+        "evidence": [
+          {
+            "file": "store.js",
+            "startLine": 10,
+            "endLine": 10,
+            "quote": "function load() {"
+          },
+          {
+            "file": "store.js",
+            "startLine": 22,
+            "endLine": 22,
+            "quote": "function save(books) {"
+          }
+        ]
+      },
+      {
+        "id": "P3",
+        "name": "業務ルール",
+        "role": "貸出可否判定（canBorrow）と、返却期限の計算（dueDateFrom: 14日後）",
+        "files": [
+          "rules.js"
+        ],
+        "evidence": [
+          {
+            "file": "rules.js",
+            "startLine": 3,
+            "endLine": 3,
+            "quote": "function canBorrow(book) {"
+          },
+          {
+            "file": "rules.js",
+            "startLine": 12,
+            "endLine": 12,
+            "quote": "function dueDateFrom(date) {"
+          }
+        ]
+      },
+      {
+        "id": "P4",
+        "name": "テスト",
+        "role": "rules・store の単体テストと、サーバーに HTTP リクエストを投げる結合テスト",
+        "files": [
+          "test.js"
+        ],
+        "evidence": [
+          {
+            "file": "test.js",
+            "startLine": 24,
+            "endLine": 24,
+            "quote": "assert.strictEqual(rules.canBorrow({ borrower: null }), true, 'null borrower => can borrow');"
+          },
+          {
+            "file": "test.js",
+            "startLine": 50,
+            "endLine": 50,
+            "quote": "const server = require('./server');"
+          }
+        ]
+      },
+      {
+        "id": "P5",
+        "name": "一覧画面のフロントスクリプト",
+        "role": "/api/books を取得して本一覧を描画し、借りる／返すボタン操作で /api/loans・/api/returns を呼ぶ",
+        "files": [
+          "public/app.js"
+        ],
+        "evidence": [
+          {
+            "file": "public/app.js",
+            "startLine": 15,
+            "endLine": 16,
+            "quote": "async function fetchBooks() {\n  const res = await fetch('/api/books');"
+          }
+        ]
+      },
+      {
+        "id": "P6",
+        "name": "一覧ページ（HTML シェル）",
+        "role": "ゼミ文庫のトップページ。ヘッダと一覧コンテナを置き、app.js を読み込む",
+        "files": [
+          "public/index.html"
+        ],
+        "evidence": [
+          {
+            "file": "public/index.html",
+            "startLine": 6,
+            "endLine": 6,
+            "quote": "<title>ゼミ文庫</title>"
+          },
+          {
+            "file": "public/index.html",
+            "startLine": 119,
+            "endLine": 119,
+            "quote": "  <div id=\"list\"></div>"
+          }
+        ]
+      },
+      {
+        "id": "P7",
+        "name": "本を登録する画面",
+        "role": "タイトルと著者を入力するフォームと、POST /api/books を送る埋め込みスクリプトを持つページ",
+        "files": [
+          "public/add.html"
+        ],
+        "evidence": [
+          {
+            "file": "public/add.html",
+            "startLine": 6,
+            "endLine": 6,
+            "quote": "<title>本を登録 — ゼミ文庫</title>"
+          },
+          {
+            "file": "public/add.html",
+            "startLine": 75,
+            "endLine": 75,
+            "quote": "  <form id=\"form\">"
+          }
+        ]
+      }
+    ],
+    "links": [
+      {
+        "from": "P1",
+        "to": "P2",
+        "label": "require('./store'); store.load() / store.save(books)",
+        "evidence": [
+          {
+            "file": "server.js",
+            "startLine": 9,
+            "endLine": 9,
+            "quote": "const store = require('./store');"
+          },
+          {
+            "file": "server.js",
+            "startLine": 86,
+            "endLine": 86,
+            "quote": "    const books = store.load();"
+          },
+          {
+            "file": "server.js",
+            "startLine": 111,
+            "endLine": 111,
+            "quote": "    store.save(books);"
+          }
+        ]
+      },
+      {
+        "from": "P1",
+        "to": "P3",
+        "label": "require('./rules'); rules.canBorrow(book) / rules.dueDateFrom(new Date())",
+        "evidence": [
+          {
+            "file": "server.js",
+            "startLine": 8,
+            "endLine": 8,
+            "quote": "const rules = require('./rules');"
+          },
+          {
+            "file": "server.js",
+            "startLine": 133,
+            "endLine": 133,
+            "quote": "    if (!rules.canBorrow(book)) {"
+          },
+          {
+            "file": "server.js",
+            "startLine": 137,
+            "endLine": 137,
+            "quote": "      book.dueDate = rules.dueDateFrom(new Date());"
+          }
+        ]
+      },
+      {
+        "from": "P1",
+        "to": "P6",
+        "label": "GET / のとき urlPath を '/index.html' に差し替えて配信",
+        "evidence": [
+          {
+            "file": "server.js",
+            "startLine": 63,
+            "endLine": 63,
+            "quote": "  if (urlPath === '/') urlPath = '/index.html';"
+          }
+        ]
+      },
+      {
+        "from": "P4",
+        "to": "P1",
+        "label": "require('./server') と HTTP 経由で /api/books・/api/loans・/api/returns を検証",
+        "evidence": [
+          {
+            "file": "test.js",
+            "startLine": 50,
+            "endLine": 50,
+            "quote": "const server = require('./server');"
+          }
+        ]
+      },
+      {
+        "from": "P4",
+        "to": "P2",
+        "label": "require('./store'); store.save() / store.load() のラウンドトリップ検証",
+        "evidence": [
+          {
+            "file": "test.js",
+            "startLine": 15,
+            "endLine": 15,
+            "quote": "const store = require('./store');"
+          }
+        ]
+      },
+      {
+        "from": "P4",
+        "to": "P3",
+        "label": "require('./rules'); rules.canBorrow / rules.dueDateFrom の検証",
+        "evidence": [
+          {
+            "file": "test.js",
+            "startLine": 14,
+            "endLine": 14,
+            "quote": "const rules = require('./rules');"
+          }
+        ]
+      },
+      {
+        "from": "P5",
+        "to": "P1",
+        "label": "fetch('/api/books') / fetch('/api/loans') / fetch('/api/returns')",
+        "evidence": [
+          {
+            "file": "public/app.js",
+            "startLine": 16,
+            "endLine": 16,
+            "quote": "  const res = await fetch('/api/books');"
+          },
+          {
+            "file": "public/app.js",
+            "startLine": 64,
+            "endLine": 64,
+            "quote": "  const res = await fetch('/api/loans', {"
+          },
+          {
+            "file": "public/app.js",
+            "startLine": 78,
+            "endLine": 78,
+            "quote": "  const res = await fetch('/api/returns', {"
+          }
+        ]
+      },
+      {
+        "from": "P6",
+        "to": "P5",
+        "label": "<script src=\"/app.js\">",
+        "evidence": [
+          {
+            "file": "public/index.html",
+            "startLine": 121,
+            "endLine": 121,
+            "quote": "<script src=\"/app.js\"></script>"
+          }
+        ]
+      },
+      {
+        "from": "P6",
+        "to": "P7",
+        "label": "<a href=\"/add.html\">＋ 本を登録</a>",
+        "evidence": [
+          {
+            "file": "public/index.html",
+            "startLine": 115,
+            "endLine": 115,
+            "quote": "  <a href=\"/add.html\">＋ 本を登録</a>"
+          }
+        ]
+      },
+      {
+        "from": "P7",
+        "to": "P1",
+        "label": "fetch('/api/books', { method: 'POST', body: JSON({title, author}) })",
+        "evidence": [
+          {
+            "file": "public/add.html",
+            "startLine": 103,
+            "endLine": 103,
+            "quote": "      const res = await fetch('/api/books', {"
+          }
+        ]
+      }
+    ],
+    "shared": [
+      {
+        "text": "GET /api/books → Book[]（本の配列を JSON で返す）",
+        "evidence": [
+          {
+            "file": "server.js",
+            "startLine": 85,
+            "endLine": 87,
+            "quote": "  if (url.pathname === '/api/books' && req.method === 'GET') {\n    const books = store.load();\n    return sendJson(res, 200, books);"
+          }
+        ]
+      },
+      {
+        "text": "POST /api/books {title, author} → Book（title と author は必須）",
+        "evidence": [
+          {
+            "file": "server.js",
+            "startLine": 90,
+            "endLine": 90,
+            "quote": "  if (url.pathname === '/api/books' && req.method === 'POST') {"
+          },
+          {
+            "file": "server.js",
+            "startLine": 99,
+            "endLine": 101,
+            "quote": "    if (!title || !author) {\n      return sendJson(res, 400, { error: 'title and author are required' });\n    }"
+          }
+        ]
+      },
+      {
+        "text": "POST /api/loans {bookId, borrower} → Book（貸出中なら 409）",
+        "evidence": [
+          {
+            "file": "server.js",
+            "startLine": 115,
+            "endLine": 115,
+            "quote": "  if (url.pathname === '/api/loans' && req.method === 'POST') {"
+          },
+          {
+            "file": "server.js",
+            "startLine": 133,
+            "endLine": 135,
+            "quote": "    if (!rules.canBorrow(book)) {\n      return sendJson(res, 409, { error: 'already borrowed' });\n    }"
+          }
+        ]
+      },
+      {
+        "text": "POST /api/returns {bookId} → Book（borrower と dueDate を null に戻す）",
+        "evidence": [
+          {
+            "file": "server.js",
+            "startLine": 143,
+            "endLine": 143,
+            "quote": "  if (url.pathname === '/api/returns' && req.method === 'POST') {"
+          },
+          {
+            "file": "server.js",
+            "startLine": 160,
+            "endLine": 162,
+            "quote": "    book.borrower = null;\n    book.dueDate = null;\n    books[idx] = book;"
+          }
+        ]
+      },
+      {
+        "text": "Book の形: { id, title, author, borrower, dueDate }（未貸出時は borrower/dueDate が null）",
+        "evidence": [
+          {
+            "file": "server.js",
+            "startLine": 103,
+            "endLine": 109,
+            "quote": "    const book = {\n      id: crypto.randomUUID(),\n      title,"
+          }
+        ]
+      },
+      {
+        "text": "本データの保存先は data/books.json（環境変数 DATA_FILE で上書き可、JSON 配列）",
+        "evidence": [
+          {
+            "file": "store.js",
+            "startLine": 7,
+            "endLine": 7,
+            "quote": "  return process.env.DATA_FILE || path.join('data', 'books.json');"
+          }
+        ]
+      },
+      {
+        "text": "返却期限は貸出日から 14 日後、YYYY-MM-DD 形式の文字列",
+        "evidence": [
+          {
+            "file": "rules.js",
+            "startLine": 17,
+            "endLine": 21,
+            "quote": "  base.setDate(base.getDate() + 14);\n  const y = base.getFullYear();\n  const m = pad2(base.getMonth() + 1);"
+          }
+        ]
+      }
+    ]
+  }
+}
