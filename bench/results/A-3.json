@@ -1,0 +1,96 @@
+{
+  "cond": "A",
+  "rep": "3",
+  "model": "default",
+  "at": "2026-11-29T06:31:38.104Z",
+  "total": {
+    "input": 71,
+    "cacheWrite": 98681,
+    "cacheRead": 1650079,
+    "output": 22482,
+    "turns": 41,
+    "costUsd": 2.57289875,
+    "seconds": 704.76,
+    "allTokens": 1771313
+  },
+  "acceptance": {
+    "passed": 10,
+    "total": 10,
+    "failed": []
+  },
+  "repaired": false,
+  "steps": [
+    {
+      "step": "build P4",
+      "usage": {
+        "input": 10,
+        "cacheWrite": 20256,
+        "cacheRead": 181853,
+        "output": 3679,
+        "turns": 5,
+        "costUsd": 0.3095515
+      },
+      "seconds": 53
+    },
+    {
+      "step": "build P5",
+      "usage": {
+        "input": 12,
+        "cacheWrite": 15505,
+        "cacheRead": 265404,
+        "output": 2674,
+        "turns": 7,
+        "costUsd": 0.29651825
+      },
+      "seconds": 44
+    },
+    {
+      "step": "build P3",
+      "usage": {
+        "input": 15,
+        "cacheWrite": 20467,
+        "cacheRead": 406959,
+        "output": 6120,
+        "turns": 10,
+        "costUsd": 0.48447325
+      },
+      "seconds": 76
+    },
+    {
+      "step": "build P1",
+      "usage": {
+        "input": 13,
+        "cacheWrite": 21923,
+        "cacheRead": 331779,
+        "output": 6949,
+        "turns": 8,
+        "costUsd": 0.47669825
+      },
+      "seconds": 97
+    },
+    {
+      "step": "build P2",
+      "usage": {
+        "input": 6,
+        "cacheWrite": 545,
+        "cacheRead": 51763,
+        "output": 210,
+        "turns": 1,
+        "costUsd": 0.6032657499999999
+      },
+      "seconds": 386
+    },
+    {
+      "step": "fix P3",
+      "usage": {
+        "input": 15,
+        "cacheWrite": 19985,
+        "cacheRead": 412321,
+        "output": 2850,
+        "turns": 10,
+        "costUsd": 0.40239174999999994
+      },
+      "seconds": 49
+    }
+  ]
+}

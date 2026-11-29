@@ -1,0 +1,48 @@
+{
+  "cond": "C",
+  "rep": "2",
+  "model": "default",
+  "at": "2026-11-29T05:25:18.103Z",
+  "total": {
+    "input": 26,
+    "cacheWrite": 35250,
+    "cacheRead": 730182,
+    "output": 15373,
+    "turns": 16,
+    "costUsd": 0.9698585000000001,
+    "seconds": 195.34300000000002,
+    "allTokens": 780831
+  },
+  "acceptance": {
+    "passed": 10,
+    "total": 10,
+    "failed": []
+  },
+  "repaired": false,
+  "steps": [
+    {
+      "step": "build all (kumitate)",
+      "usage": {
+        "input": 16,
+        "cacheWrite": 29405,
+        "cacheRead": 461088,
+        "output": 12198,
+        "turns": 11,
+        "costUsd": 0.7193552500000001
+      },
+      "seconds": 142
+    },
+    {
+      "step": "fix P3 (resume+guard)",
+      "usage": {
+        "input": 10,
+        "cacheWrite": 5845,
+        "cacheRead": 269094,
+        "output": 3175,
+        "turns": 5,
+        "costUsd": 0.25050324999999996
+      },
+      "seconds": 54
+    }
+  ]
+}
