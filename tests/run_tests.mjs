@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { normalize, lint, buildPrompt, parseResult, findDrift, buildOrder, isConcrete, EXAMPLE } from '../src/design.mjs';
 import { decide } from '../src/guard.mjs';
 import { exportFiles } from '../src/export.mjs';
+import { reverse, checkEvidence, checkEntry, evidenceContext, referencesCallee, definesName, buildReversePrompt, parseReverse, REVERSE_MARK, MAX_SPAN } from '../src/reverse.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
@@ -86,14 +87,125 @@ console.log('2c. 担当外への書き込みを止める見張り役と、書き
   check('Spec Kit 形式は specs/001-*/spec.md など', Object.keys(exportFiles(EXAMPLE, 'speckit')).some(k => /^specs\/001-.*\/spec\.md$/.test(k)));
 }
 
-console.log('3. サーバ（偽の Claude Code で）');
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kumitate-'));
 const TOKEN = 'a'.repeat(32);
 const ARGS = path.join(os.tmpdir(), `kumitate-fake-args-${process.pid}.json`);
+
+// 「コードから作る」の題材：3ファイルの小さなアプリと、プロジェクトの外に置いた1ファイル
+function makeFixture() {
+  const outer = fs.mkdtempSync(path.join(os.tmpdir(), 'kumitate-rev-'));
+  const proj = path.join(outer, 'proj');
+  fs.mkdirSync(path.join(proj, 'public'), { recursive: true });
+  fs.writeFileSync(path.join(proj, 'server.js'), ["const http = require('http');", "const store = require('./store.js');", '', 'http.createServer((req, res) => {',
+    "  if (req.method === 'GET' && req.url === '/api/todos') {", '    res.end(JSON.stringify(store.load()));', '  }', '}).listen(3000);', ''].join('\n'));
+  fs.writeFileSync(path.join(proj, 'store.js'), ["const fs = require('fs');", 'function load() {', "  return JSON.parse(fs.readFileSync('data/todos.json', 'utf8'));", '}',
+    'function save(todos) {', "  fs.writeFileSync('data/todos.json', JSON.stringify(todos));", '}', 'module.exports = { load, save };', ''].join('\r\n'));   // CRLF でも行を数えられること
+  fs.writeFileSync(path.join(proj, 'public', 'app.js'), ['async function show() {', "  const res = await fetch('/api/todos');", '  const todos = await res.json();', "  document.title = todos.length + ' 件';", '}', 'show();', ''].join('\n'));
+  fs.writeFileSync(path.join(outer, 'secret.txt'), 'API_KEY=outside-the-project\n');
+  return { outer, proj };
+}
+// AI が出したことにする構成図：本当のもの（部品3・つながり2・約束1）に、作り話を混ぜてある
+const RAW = {
+  title: 'やること', summary: 'x', stack: 'Node.js',
+  panels: [
+    { id: 'P1', name: '画面', role: '一覧を出す', files: ['public/app.js'], evidence: [{ file: 'public/app.js', startLine: 1, endLine: 2, quote: "const res = await fetch('/api/todos');" }] },
+    { id: 'P2', name: 'サーバ', role: 'API', files: ['server.js'], evidence: [{ file: 'server.js', startLine: 4, endLine: 5, quote: 'http.createServer((req, res) => {' }] },
+    { id: 'P3', name: '保存', role: '読み書き', files: ['store.js'], evidence: [{ file: 'store.js', startLine: 2, endLine: 2, quote: 'function load() {' }] },
+    { id: 'P4', name: '通知メール', role: '期限をメールで知らせる', files: ['mailer.js'], evidence: [{ file: 'mailer.js', startLine: 1, endLine: 1, quote: 'function sendMail() {' }] },
+  ],
+  links: [
+    { from: 'P1', to: 'P2', label: 'GET /api/todos', evidence: [{ file: 'public/app.js', startLine: 2, endLine: 2, quote: "fetch('/api/todos')" }] },
+    { from: 'P2', to: 'P3', label: 'load()', evidence: [{ file: 'server.js', startLine: 2, endLine: 2, quote: "const store = require('./store.js');" }, { file: 'server.js', startLine: 6, endLine: 6, quote: 'res.end(JSON.stringify(store.load()));' }] },
+    { from: 'P3', to: 'P2', label: '保存したらサーバに知らせる', evidence: [{ file: 'store.js', startLine: 8, endLine: 8, quote: 'module.exports = { load, save };' }] },
+    { from: 'P1', to: 'P3', label: 'save(todos) を直接呼ぶ', evidence: [{ file: 'store.js', startLine: 5, endLine: 5, quote: 'function save(todos) {' }] },
+    { from: 'P2', to: 'P4', label: 'sendMail()', evidence: [{ file: 'server.js', startLine: 6, endLine: 6, quote: 'res.end(JSON.stringify(store.load()));' }] },
+  ],
+  shared: [
+    { text: 'GET /api/todos → Todo[]', evidence: [{ file: 'server.js', startLine: 5, endLine: 5, quote: "req.url === '/api/todos'" }] },
+    { text: 'Todo = {id, text, done}', evidence: [{ file: 'server.js', startLine: 20, endLine: 21, quote: 'const todo = { id, text, done };' }] },
+  ],
+};
+
+console.log('2d. コードから作る：出典の照合（AI の判定に頼らず、機械で確かめる）');
+const fx = makeFixture();
+{
+  const ctx = evidenceContext(fx.proj);
+  const ev = (file, startLine, endLine, quote) => checkEntry(ctx, { file, startLine, endLine, quote });
+  check('正しい出典は通る', ev('store.js', 5, 5, 'function save(todos) {').ok);
+  check('空白や改行の入り方が違うだけなら通る', ev('store.js', 8, 8, 'module.exports  =   { load,\n   save };').ok);
+  const wrongLine = ev('store.js', 2, 2, 'function save(todos) {');
+  check('行が違う（引用はあるが、その行ではない）と通らない', !wrongLine.ok && /行目にはありません/.test(wrongLine.reason), wrongLine.reason);
+  check('行番号がファイルの長さを超えると通らない', !ev('store.js', 40, 41, 'function save(todos) {').ok && !ev('store.js', 0, 1, "const fs = require('fs');").ok);
+  const mismatch = ev('store.js', 5, 5, 'function remove(todos) {');
+  check('引用がコードと違うと通らない', !mismatch.ok && /見つかりません/.test(mismatch.reason), mismatch.reason);
+  check('プロジェクトの外のファイルは、引用が合っていても通らない', !ev('../secret.txt', 1, 1, 'API_KEY=outside-the-project').ok && !ev(path.join(fx.outer, 'secret.txt'), 1, 1, 'API_KEY=outside-the-project').ok
+    && /外/.test(ev('../secret.txt', 1, 1, 'API_KEY=outside-the-project').reason));
+  check('存在しないファイルは通らない', !ev('mailer.js', 1, 1, 'function sendMail() {').ok);
+  check('どこにでもある短い引用（「}」）や、広すぎる行の範囲は通らない', !ev('store.js', 4, 4, '}').ok && ev('store.js', 1, 8, 'function load() {').ok && !checkEntry(ctx, { file: 'store.js', startLine: 1, endLine: 1 + MAX_SPAN, quote: 'function load() {' }).ok);
+  check('つながり：import・require を見分ける', referencesCallee(ctx, 'server.js', "const store = require('./store.js');", ['store.js']).how === 'import');
+  check('つながり：呼ばれる側で定義された名前の呼び出しを見分ける', referencesCallee(ctx, 'server.js', 'res.end(JSON.stringify(store.load()));', ['store.js']).how === 'call');
+  check('つながり：HTTP のパスが呼ばれる側にもあることを見分ける', referencesCallee(ctx, 'public/app.js', "const res = await fetch('/api/todos');", ['server.js']).how === 'http');
+  check('つながり：呼ばれる側を指していない引用は認めない', !referencesCallee(ctx, 'store.js', 'module.exports = { load, save };', ['server.js']).ok && !referencesCallee(ctx, 'public/app.js', "fetch('/api/todos')", ['store.js']).ok);
+  check('名前の定義を見分ける（関数・公開する名前。呼び出しは定義ではない）', definesName('function load() {}', 'load') && definesName('exports.save = x', 'save') && !definesName('store.load();', 'load'));
+
+  const { design, unverified, counts } = checkEvidence(fx.proj, RAW);
+  check('照合を通った部品・つながり・約束だけが図に入る', design.panels.map(p => p.id).join() === 'P1,P2,P3' && design.links.map(l => `${l.from}>${l.to}`).join() === 'P1>P2,P2>P3' && design.shared === 'GET /api/todos → Todo[]',
+    JSON.stringify([design.panels.map(p => p.id), design.links, design.shared]));
+  check('図の部品・つながり・約束には、どれも出典が付く', design.panels.every(p => p.evidence?.length) && design.links.every(l => l.evidence?.length) && design.sharedItems.every(s => s.evidence.length));
+  check('つながりの出典には、照合の種類（import・call・http）が残る', design.links[0].evidence[0].how === 'http' && design.links[1].evidence.map(e => e.how).join() === 'import,call');
+  const un = k => unverified.filter(u => u.kind === k);
+  check('存在しないファイルの部品（作り話）は図に入れず、別の一覧に回す', un('panel').length === 1 && un('panel')[0].name === '通知メール' && /ありません/.test(un('panel')[0].reason));
+  check('作り話のつながり（引用は本物だが、相手を指していない）を落とす', un('link').some(u => u.from === 'P3' && u.to === 'P2' && /見つかりません/.test(u.reason)), JSON.stringify(un('link')));
+  check('出典が呼ぶ側のファイルでないつながりを落とす', un('link').some(u => u.from === 'P1' && u.to === 'P3' && /呼ぶ側/.test(u.reason)));
+  check('落ちた部品へのつながりも落とす', un('link').some(u => u.to === 'P4' && /図にありません/.test(u.reason)));
+  check('行が範囲の外の約束を落とす', un('shared').length === 1 && un('shared')[0].text.startsWith('Todo ='));
+  check('数を報告する（出した数・通った数・落とした数）', counts.panels.proposed === 4 && counts.panels.kept === 3 && counts.panels.dropped === 1 && counts.links.proposed === 5 && counts.links.kept === 2 && counts.links.dropped === 3
+    && counts.shared.kept === 1 && counts.shared.dropped === 1 && counts.evidence.proposed === 12 && counts.evidence.valid === 8, JSON.stringify(counts));
+  check('できた図は normalize を通しても出典・落とした一覧が残る', normalize(JSON.parse(JSON.stringify(design))).links[1].evidence.length === 2 && normalize(design).unverified.length === unverified.length && normalize(design).reverse.counts.links.kept === 2);
+  check('コードから作った部品は「できた」で、呼ぶ側が左に並ぶ', design.panels.every(p => p.status === 'done') && design.panels[0].x < design.panels[1].x && design.panels[1].x < design.panels[2].x);
+  const two = checkEvidence(fx.proj, { panels: [{ id: 'P1', name: 'A', files: ['server.js', 'store.js'], evidence: [{ file: 'server.js', startLine: 1, endLine: 1, quote: "const http = require('http');" }] },
+    { id: 'P2', name: 'B', files: ['store.js', 'nothing.js'], evidence: [{ file: 'store.js', startLine: 2, endLine: 2, quote: 'function load() {' }] }] });
+  check('1つのファイルは1つの部品だけ（2つ目の部品からは外し、実在しないファイルも外す）', two.design.panels.length === 1 && two.unverified.length === 1 && two.unverified[0].kind === 'panel');
+  const outside = checkEvidence(fx.proj, { panels: [{ id: 'P1', name: '秘密', files: ['../secret.txt'], evidence: [{ file: '../secret.txt', startLine: 1, endLine: 1, quote: 'API_KEY=outside-the-project' }] }] });
+  check('プロジェクトの外のファイルを担当にした部品は図に入れない', outside.design.panels.length === 0 && outside.unverified.length === 1);
+
+  const doc = exportFiles(design, 'doc')['docs/design.md'];
+  check('設計書に、出典が「ファイル:行」のリンクで入る', doc.includes('[server.js:2](../server.js#L2)') && doc.includes('[public/app.js:1-2](../public/app.js#L1-L2)') && doc.includes("`const store = require('./store.js');`"), doc);
+  check('設計書に、照合の数と、図に入れなかったものが入る', /## 8\. 出典の照合/.test(doc) && /\| つながり \| 5 \| 2 \| 3 \|/.test(doc) && /部品「通知メール」/.test(doc));
+  check('出典のない図の設計書は、これまでどおり', !/出典/.test(exportFiles(EXAMPLE, 'doc')['docs/design.md']));
+
+  const p = buildReversePrompt(fx.proj);
+  check('依頼文：読むだけ・ファイルの一覧（行数）・出典の決まり・出力の形を伝える', /読むだけ/.test(p) && p.includes('- server.js（8 行）') && p.includes('- public/app.js（6 行）') && /必ず呼ぶ側の部品のファイルの行/.test(p) && /一字一句そのまま/.test(p) && p.includes(REVERSE_MARK) && !p.includes('secret.txt'));
+  check('AI の答えから JSON を取り出す（前後に文章があってもよい）', parseReverse('読みました。\nKUMITATE_REVERSE\n```json\n{"panels": [{"id": "P1"}]}\n```\n以上です。').panels[0].id === 'P1' && parseReverse('JSON はありません') === null && parseReverse('KUMITATE_REVERSE {"panels": [') === null);
+
+  // reverse()：偽の Claude Code を起動して、依頼文の渡し方と道具を確かめる
+  const rawFile = path.join(fx.outer, 'raw.json');
+  fs.writeFileSync(rawFile, JSON.stringify(RAW));
+  Object.assign(process.env, { FAKE_ARGS_FILE: ARGS, FAKE_REVERSE_FILE: rawFile, FAKE_MODE: 'ok' });
+  const fake = [process.execPath, path.join(here, 'fake-claude.mjs')];
+  const d = await reverse(fx.proj, { claudeCmd: fake, model: 'sonnet' });
+  const fa = JSON.parse(fs.readFileSync(ARGS, 'utf8'));
+  check('reverse()：claude -p --output-format json を、読むだけの道具（Read Glob Grep）で起動する', fa.argv.includes('-p') && fa.argv[fa.argv.indexOf('--output-format') + 1] === 'json' && fa.argv[fa.argv.indexOf('--allowedTools') + 1] === 'Read Glob Grep'
+    && !fa.argv.includes('acceptEdits') && fa.argv.join(' ').includes('--model sonnet'), fa.argv.join(' '));
+  check('reverse()：依頼文は標準入力で渡す', fa.prompt.includes(REVERSE_MARK) && !fa.argv.some(a => a.includes(REVERSE_MARK)));
+  check('reverse()：設計図を返し、落としたものと数・使ったトークンを添える', d.panels.length === 3 && d.links.length === 2 && d.unverified.length === 5 && d.reverse.counts.links.dropped === 3 && d.reverse.usage.output === 700 && d.usage.runs === 1 && d.reverse.model === 'fake-model',
+    JSON.stringify([d.unverified.length, d.reverse]));
+  process.env.FAKE_MODE = 'silent';
+  let err = null; try { await reverse(fx.proj, { claudeCmd: fake }); } catch (e) { err = e; }
+  check('reverse()：答えに構成図がなければ、日本語のエラーにする（使ったトークンは残す）', err && /読み取れませんでした/.test(err.message) && err.usage.output === 700);
+  process.env.FAKE_MODE = 'login';
+  err = null; try { await reverse(fx.proj, { claudeCmd: fake }); } catch (e) { err = e; }
+  check('reverse()：ログインしていないときは、やり方を知らせる', err && /\/login/.test(err.message));
+  err = null; try { await reverse(fx.proj, { claudeCmd: ['kumitate-no-such-command'] }); } catch (e) { err = e; }
+  check('reverse()：Claude Code が起動できないときも落ちない', err && /起動できませんでした/.test(err.message));
+  delete process.env.FAKE_MODE; delete process.env.FAKE_REVERSE_FILE;
+}
+
+console.log('3. サーバ（偽の Claude Code で）');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kumitate-'));
 const PORT = 47000 + Math.floor(Math.random() * 1000);
-function startServer(fakeMode) {
-  return spawn(process.execPath, [path.join(root, 'src', 'server.mjs'), tmp, '--no-open'], {
-    env: { ...process.env, FAKE_ARGS_FILE: ARGS, KUMITATE_PORT: String(PORT), KUMITATE_TOKEN: TOKEN, FAKE_MODE: fakeMode,
+function startServer(fakeMode, dir = tmp, extraEnv = {}) {
+  return spawn(process.execPath, [path.join(root, 'src', 'server.mjs'), dir, '--no-open'], {
+    env: { ...process.env, ...extraEnv, FAKE_ARGS_FILE: ARGS, KUMITATE_PORT: String(PORT), KUMITATE_TOKEN: TOKEN, FAKE_MODE: fakeMode,
       KUMITATE_CLAUDE_CMD: JSON.stringify([process.execPath, path.join(here, 'fake-claude.mjs')]) },
     stdio: ['ignore', 'pipe', 'pipe'] });
 }
@@ -113,7 +225,7 @@ function events(id) {
   });
 }
 async function waitUp() { for (let i = 0; i < 50; i++) { try { await req('GET', '/api/state'); return; } catch { await new Promise(r => setTimeout(r, 100)); } } }
-async function withServer(mode, fn) { const s = startServer(mode); try { await waitUp(); await fn(); } finally { s.kill(); await new Promise(r => setTimeout(r, 150)); } }
+async function withServer(mode, fn, dir, extraEnv) { const s = startServer(mode, dir, extraEnv); try { await waitUp(); await fn(); } finally { s.kill(); await new Promise(r => setTimeout(r, 150)); } }
 
 await withServer('ok', async () => {
   check('合言葉なしでは画面を開けない', (await req('GET', '/', null, { 'X-Kumitate-Token': '' })).status === 403);
@@ -171,6 +283,38 @@ await withServer('ok', async () => {
   check('全体を作ると、各部品のファイルができて「できた」になる', ['public/index.html', 'public/app.js', 'server.js', 'store.js'].every(f => fs.existsSync(path.join(tmp, f))) && done.design.panels.every(p => p.status === 'done'),
     JSON.stringify(done.design.panels.map(p => p.status)));
 });
+
+console.log('3b. サーバ：コードから作る');
+const revEnv = { FAKE_REVERSE_FILE: path.join(fx.outer, 'raw.json') };
+await withServer('ok', async () => {
+  check('合言葉なし・別の Host では「コードから作る」を動かせない', (await req('POST', '/api/reverse', {}, { 'X-Kumitate-Token': '' })).status === 403 && (await req('POST', '/api/reverse', {}, { Host: 'evil.example.com' })).status === 403);
+  await req('POST', '/api/example');
+  const before = fs.readFileSync(path.join(fx.proj, 'server.js'), 'utf8');
+  const run = await req('POST', '/api/reverse', { model: 'haiku' });
+  check('作業中は次の作業を受け付けない（コードから作る）', (await req('POST', '/api/run', { mode: 'check' })).status === 409);
+  const evs = await events(run.json.id);
+  const done = evs.find(e => e.type === 'done');
+  check('コードから作ると、照合を通った部品とつながりが構成図になる', !!done && done.design.panels.length === 3 && done.design.links.length === 2 && done.design.panels.every(p => p.evidence.length), JSON.stringify(evs.map(e => e.type)));
+  check('落としたものと数を返す', done.reverse.unverified.length === 5 && done.reverse.counts.panels.dropped === 1 && done.reverse.counts.links.dropped === 3);
+  const fa = JSON.parse(fs.readFileSync(ARGS, 'utf8'));
+  check('読むだけの道具しか渡さず、編集の権限も付けない', fa.argv[fa.argv.indexOf('--allowedTools') + 1] === 'Read Glob Grep' && !fa.argv.includes('acceptEdits') && !fa.argv.includes('--settings') && fa.argv.join(' ').includes('--model haiku'), fa.argv.join(' '));
+  check('コードは変わらない（はみ出しなし）', done.drift.length === 0 && fs.readFileSync(path.join(fx.proj, 'server.js'), 'utf8') === before, JSON.stringify(done.drift));
+  const st = await req('GET', '/api/state');
+  check('構成図（kumitate.json）に保存され、開き直しても出典と落とした一覧が残る', st.json.design.links[1].evidence.length === 2 && st.json.design.unverified.length === 5 && st.json.design.usage.runs === 1);
+  check('置き換える前の構成図を kumitate.backup.json に残す', JSON.parse(fs.readFileSync(path.join(fx.proj, 'kumitate.backup.json'), 'utf8')).title === 'やることリスト');
+  const put = await req('PUT', '/api/design', st.json.design);
+  check('画面から保存し直しても出典は消えない', put.json.design.panels[0].evidence.length === 1 && put.json.design.sharedItems.length === 1);
+  await req('POST', '/api/export', { format: 'doc' });
+  check('書き出した設計書に出典のリンクが入る', fs.readFileSync(path.join(fx.proj, 'docs', 'design.md'), 'utf8').includes('[server.js:2](../server.js#L2)'));
+  check('次の依頼文には、kumitate が書き出したもの（kumitate.json・docs/design.md）を載せない', !/kumitate\.backup\.json（|docs\/design\.md（/.test(buildReversePrompt(fx.proj)));
+}, fx.proj, revEnv);
+await withServer('silent', async () => {
+  const run = await req('POST', '/api/reverse', {});
+  const evs = await events(run.json.id);
+  const done = evs.find(e => e.type === 'done');
+  check('答えから構成図を読み取れないときは、知らせて、今の図を変えない', evs.some(e => e.type === 'error' && /読み取れませんでした/.test(e.text)) && done.design.panels.length === 3 && done.design.usage.runs === 2, JSON.stringify(done.design.usage));
+}, fx.proj, revEnv);
+fs.rmSync(fx.outer, { recursive: true, force: true });
 fs.rmSync(tmp, { recursive: true, force: true });
 fs.rmSync(ARGS, { force: true });
 
@@ -180,6 +324,8 @@ console.log('4. 画面');
   check('外部のスクリプト・スタイルを読み込まない', !/<script[^>]+src=|<link[^>]+href="http/.test(html));
   check('API には合言葉をヘッダで付ける', /X-Kumitate-Token/.test(html));
   check('利用者の文字は esc() を通して表示する（innerHTML に生の名前を入れない）', !/innerHTML\s*=\s*[^;]*p\.name(?![^;]*esc)/.test(html));
+  check('「コードから作る」のボタン、出典の表示、照合できなかったものの一覧がある', /id="reverseBtn"[^>]*>コードから作る/.test(html) && /function evidenceHtml/.test(html) && /照合できなかったもの/.test(html) && /\/api\/reverse/.test(html));
+  check('出典の引用（コードの文字列）や落とした理由も esc() を通す', /esc\(e\.quote\)/.test(html) && /esc\(u\.reason\)/.test(html));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -10,6 +10,16 @@ process.stdin.on('data', c => { prompt += c; });
 process.stdin.on('end', () => {
   const out = e => process.stdout.write(JSON.stringify(e) + '\n');
   fs.writeFileSync(process.env.FAKE_ARGS_FILE, JSON.stringify({ argv: process.argv.slice(2), prompt }));
+  // 「コードから作る」（--output-format json）：FAKE_REVERSE_FILE の中身を、Claude Code が出した構成図として返す
+  if (/KUMITATE_REVERSE/.test(prompt)) {
+    const usage = { input_tokens: 300, cache_creation_input_tokens: 2000, cache_read_input_tokens: 5000, output_tokens: 700 };
+    if (mode === 'login') { process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: true, result: 'Not logged in · Please run /login', num_turns: 1 })); return; }
+    const body = process.env.FAKE_REVERSE_FILE ? fs.readFileSync(process.env.FAKE_REVERSE_FILE, 'utf8') : '{"panels": [], "links": [], "shared": []}';
+    const text = mode === 'silent' ? 'コードを読みました。' : `コードを読みました。\n\nKUMITATE_REVERSE\n\`\`\`json\n${body}\n\`\`\``;
+    process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: text, num_turns: 6, total_cost_usd: 0.02, usage,
+      session_id: '11111111-2222-3333-4444-555555555555', modelUsage: { 'fake-model': {} } }) + '\n');
+    return;
+  }
   out({ type: 'system', subtype: 'init', session_id: '11111111-2222-3333-4444-555555555555' });
   if (mode === 'login') {
     out({ type: 'assistant', message: { content: [{ type: 'text', text: 'Not logged in · Please run /login' }] } });

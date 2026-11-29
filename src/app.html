@@ -53,6 +53,14 @@
   #log { grid-column:1; border-top:1px solid var(--line); background:#14181b; color:#e8ecef; font-family:Consolas,"Yu Gothic UI",monospace; font-size:12.5px; height:190px; overflow:auto; padding:8px 12px; }
   #log .t { color:#e8ecef; white-space:pre-wrap; } #log .tool { color:#8fb8de; } #log .err { color:#ff8a80; font-weight:700; } #log .ok { color:#7ee0a8; font-weight:700; } #log .muted { color:#8b949e; }
   #promptBox { white-space:pre-wrap; font-family:Consolas,monospace; font-size:11.5px; background:#f7f6f1; border-radius:8px; padding:8px; max-height:260px; overflow:auto; }
+  .ev { border-left:3px solid var(--done); background:#f3f8f5; border-radius:0 6px 6px 0; padding:5px 8px; margin:5px 0; font-size:12px; }
+  .ev .loc { font-family:Consolas,monospace; font-weight:700; color:var(--ink); word-break:break-all; }
+  .ev .how { font-size:11px; color:var(--done); font-weight:700; margin-left:6px; }
+  .ev pre { margin:3px 0 0; font-family:Consolas,monospace; font-size:11.5px; white-space:pre-wrap; word-break:break-all; color:var(--ink); }
+  .ev.bad { border-left-color:var(--drift); background:#fdf1f1; } .ev.bad .how { color:var(--drift); }
+  .unv { border:1px dashed var(--drift); border-radius:8px; padding:7px 9px; margin:6px 0; font-size:12.5px; line-height:1.5; }
+  .unv b { color:var(--drift); }
+  .panel .evn { font-size:11px; color:var(--done); font-weight:700; margin-top:4px; }
   .empty-msg { position:absolute; left:40px; top:40px; color:var(--sub); font-size:15px; line-height:1.8; background:#fffdf7; border:2px dashed var(--line); border-radius:12px; padding:16px 20px; }
 </style>
 </head>
@@ -64,6 +72,7 @@
   <input id="stack" placeholder="使う技術（例：Python、React）">
   <button id="addPanel">＋ 部品</button>
   <button id="loadExample">例を読み込む</button>
+  <button id="reverseBtn" title="今あるコードを AI に読ませて（読むだけ）、構成図を作ります。部品・矢印には、もとになったコードの場所（ファイルと行）が付き、照合できたものだけが図に入ります">コードから作る</button>
   <button id="checkAll">図どおりか確かめる</button>
   <button id="buildAll" class="ai">全体を AI で作る</button>
   <label class="chk">モデル <select id="model"><option value="">いつもの</option><option value="fable">Fable</option><option value="opus">Opus</option><option value="sonnet">Sonnet</option><option value="haiku">Haiku</option></select></label>
@@ -114,7 +123,7 @@
       var d = el('div', { class: 'panel' + (sel && sel.type === 'panel' && sel.id === p.id ? ' sel' : '') + (p.status === 'running' ? ' running' : ''), 'data-id': p.id });
       d.style.left = p.x + 'px'; d.style.top = p.y + 'px';
       d.innerHTML = '<div class="hd"><b>' + esc(p.name) + '</b><span class="id">' + esc(p.id) + '</span><span class="badge" style="background:var(--' + p.status + ')">' + STATUS[p.status] + '</span></div>' +
-        '<div class="bd">' + esc(p.role || '（役割を書いてください）').slice(0, 120) + (p.files.length ? '<div class="files">' + p.files.map(esc).join('<br>') + '</div>' : '') + '</div><div class="port" title="ドラッグして別の部品につなぐ"></div>';
+        '<div class="bd">' + esc(p.role || '（役割を書いてください）').slice(0, 120) + (p.files.length ? '<div class="files">' + p.files.map(esc).join('<br>') + '</div>' : '') + evBadge(p) + '</div><div class="port" title="ドラッグして別の部品につなぐ"></div>';
       canvas.appendChild(d);
       bindPanel(d, p);
     });
@@ -229,14 +238,40 @@
     else render();
   }
 
+  // ---------- 出典（コードから作った図） ----------
+  var HOW = { import: '読み込みを確認', call: '呼び出しを確認', http: 'URL の一致を確認' };
+  var KIND = { panel: '部品', link: 'つながり', shared: '共通の約束', file: 'ファイル' };
+  function evBadge(p) { return p.evidence && p.evidence.length ? '<div class="evn">出典 ' + p.evidence.length + ' 件（照合済み）</div>' : ''; }
+  function evLoc(e) { return esc(e.file) + ':' + esc(e.startLine) + (e.endLine && e.endLine !== e.startLine ? '-' + esc(e.endLine) : ''); }
+  function evidenceHtml(list, title) {
+    if (!list || !list.length) return '';
+    return '<label>' + esc(title || '出典（もとになったコード。機械で照合済み）') + '</label>' + list.map(function (e) {
+      return '<div class="ev"><span class="loc">' + evLoc(e) + '</span>' + (e.how ? '<span class="how">' + esc(HOW[e.how] || e.how) + '</span>' : '') + '<pre>' + esc(e.quote) + '</pre></div>';
+    }).join('');
+  }
+  function unverifiedHtml() {
+    var un = design.unverified || [], c = design.reverse && design.reverse.counts;
+    if (!c) return '';
+    var head = '<h2 style="margin-top:14px">コードから作った図の照合</h2><p class="hint">部品 ' + c.panels.kept + '/' + c.panels.proposed + '・つながり ' + c.links.kept + '/' + c.links.proposed + '・共通の約束 ' + c.shared.kept + '/' + c.shared.proposed +
+      ' が照合を通りました（AI が出した数のうち、出典をコードと照らして確かめられた数）。部品や矢印をクリックすると、出典が出ます。</p>';
+    if (!un.length) return head + '<div class="issue info">照合できなかったものはありません。</div>';
+    return head + '<label>照合できなかったもの（図には入れていません）</label>' + un.map(function (u) {
+      var what = u.kind === 'link' ? (u.fromName || u.from) + ' → ' + (u.toName || u.to) + (u.label ? '：' + u.label : '') : (u.name || u.text || '');
+      return '<div class="unv"><b>' + esc(KIND[u.kind] || u.kind) + '</b>　' + esc(what) + '<br>理由：' + esc(u.reason) +
+        (u.evidence || []).map(function (e) { return '<div class="ev bad"><span class="loc">' + evLoc(e) + '</span><span class="how">' + esc(e.ok ? '引用はコードにあります' : e.reason) + '</span><pre>' + esc(e.quote) + '</pre></div>'; }).join('') + '</div>';
+    }).join('');
+  }
+
   // ---------- 右の欄 ----------
   function renderSide() {
     var busy = !!running;
     ['buildAll', 'checkAll'].forEach(function (id) { document.getElementById(id).disabled = busy || !design.panels.length; });
+    document.getElementById('reverseBtn').disabled = busy;
     if (!sel) {
       var tu = design.usage ? '<div class="last"><b>これまでに AI が使ったトークン</b>（' + design.usage.runs + ' 回）<br>' + fmtUsage(design.usage) + '</div>' : '';
-      side.innerHTML = tu + '<h2>共通の約束</h2><p class="hint">すべての部品が合わせるデータの形・API の一覧です（例：Book = {id, title, author, borrower, dueDate}、GET /api/books → Book[]）。</p>' +
-        '<textarea id="f-shared" style="min-height:110px" placeholder="Book = {id, title, author, borrower, dueDate}&#10;GET /api/books → Book[]&#10;POST /api/loans {bookId, borrower} → Book">' + esc(design.shared || '') + '</textarea>' +
+      var sharedEv = (design.sharedItems || []).filter(function (s) { return (design.shared || '').indexOf(s.text) >= 0; }).map(function (s) { return evidenceHtml(s.evidence, '出典：' + s.text); }).join('');
+      side.innerHTML = tu + unverifiedHtml() + '<h2 style="margin-top:14px">共通の約束</h2><p class="hint">すべての部品が合わせるデータの形・API の一覧です（例：Book = {id, title, author, borrower, dueDate}、GET /api/books → Book[]）。</p>' +
+        '<textarea id="f-shared" style="min-height:110px" placeholder="Book = {id, title, author, borrower, dueDate}&#10;GET /api/books → Book[]&#10;POST /api/loans {bookId, borrower} → Book">' + esc(design.shared || '') + '</textarea>' + sharedEv +
         '<h2 style="margin-top:14px">構成図の点検</h2><p class="hint">矢印は「呼ぶ側・使う側 → 呼ばれる側」です。ラベルにはその約束（URL・関数名・データの形）を書きます。部品をクリックすると、役割・ファイルを書き、AI に作らせたり直させたりできます。</p>' +
         '<div class="hint"><b>おすすめの作る順：</b>' + esc(orderText()) + '（呼ばれる側から作ると、呼ぶ側が実物に合わせられます）</div>' +
         (issues.length ? issues.map(function (i) { return '<div class="issue ' + i.level + '">' + esc(i.text) + '</div>'; }).join('') : '<div class="issue info">気になる点はありません。</div>') +
@@ -250,9 +285,11 @@
       var a = panelById(l.from), b = panelById(l.to);
       side.innerHTML = '<h2>つながり</h2><p class="hint"><b>' + esc(a.name) + '</b> → <b>' + esc(b.name) + '</b></p>' +
         '<label>何を渡す・呼ぶか（AI への約束になります）</label><textarea id="f-label" placeholder="例：fetch で JSON {id, text, done} の配列 / save(todos) を呼ぶ">' + esc(l.label) + '</textarea>' +
-        '<div class="row"><button id="flip">向きを逆にする</button><button id="del">つながりを消す</button></div>';
+        '<div class="row"><button id="flip">向きを逆にする</button><button id="del">つながりを消す</button></div>' +
+        evidenceHtml(l.evidence, '出典（呼ぶ側のコードの、その行。機械で照合済み）');
       document.getElementById('f-label').oninput = function (e) { l.label = e.target.value; drawLinks(); changed(); };
-      document.getElementById('flip').onclick = function () { var t = l.from; l.from = l.to; l.to = t; render(); changed(); };
+      // 向きを逆にすると、出典（呼ぶ側の行）は当てはまらなくなるので外す
+      document.getElementById('flip').onclick = function () { var t = l.from; l.from = l.to; l.to = t; delete l.evidence; render(); changed(); };
       document.getElementById('del').onclick = removeSelected;
       return;
     }
@@ -271,7 +308,7 @@
       '<div class="row"><button class="ai" id="build"' + (busy ? ' disabled' : '') + '>この部品を AI で作る</button><button id="showPrompt">依頼文を見る</button></div>' +
       '<label>直してほしいこと</label><textarea id="f-fix" placeholder="例：完了したものを一覧の下に回して、灰色にして"></textarea>' +
       '<div class="row"><button class="ai" id="fix"' + (busy ? ' disabled' : '') + '>この指示で直す</button><button id="del">部品を消す</button></div>' +
-      last + '<div id="promptBox" hidden></div>' +
+      evidenceHtml(p.evidence) + last + '<div id="promptBox" hidden></div>' +
       (issues.filter(function (i) { return i.panel === p.id; }).map(function (i) { return '<div class="issue ' + i.level + '">' + esc(i.text) + '</div>'; }).join(''));
     document.getElementById('f-name').oninput = function (e) { p.name = e.target.value; refreshPanel(p); changed(); };
     document.getElementById('f-role').oninput = function (e) { p.role = e.target.value; refreshPanel(p); changed(); };
@@ -300,7 +337,7 @@
   function refreshPanel(p) {
     var n = canvas.querySelector('.panel[data-id="' + p.id + '"]'); if (!n) return;
     n.querySelector('.hd b').textContent = p.name;
-    n.querySelector('.bd').innerHTML = esc(p.role || '（役割を書いてください）').slice(0, 120) + (p.files.length ? '<div class="files">' + p.files.map(esc).join('<br>') + '</div>' : '');
+    n.querySelector('.bd').innerHTML = esc(p.role || '（役割を書いてください）').slice(0, 120) + (p.files.length ? '<div class="files">' + p.files.map(esc).join('<br>') + '</div>' : '') + evBadge(p);
     drawLinks();
   }
   function showPrompt(req) {
@@ -349,6 +386,36 @@
       es.onerror = function () { if (running) { es.close(); running = null; log('err', '接続が切れました。画面を再読み込みしてください。'); renderSide(); } };
     }).catch(function (e) { log('err', '✖ ' + e.message); });
   }
+  // コードから作る：読むだけの AI に今のコードを読ませ、出典を照合して、通ったものだけを図にする
+  document.getElementById('reverseBtn').onclick = function () {
+    if (running) return;
+    if (design.panels.length && !confirm('今あるコードを AI に読ませて、構成図を作り直します（コードは変えません）。\n今の構成図は kumitate.backup.json に残します。よろしいですか？')) return;
+    clearTimeout(saveTimer);
+    api('PUT', '/api/design', design).then(function () { return api('POST', '/api/reverse', { model: document.getElementById('model').value }); }).then(function (r) {
+      running = r.id; logEl.innerHTML = ''; sel = null;
+      log('muted', '▶ コードから構成図を作る（読むだけ。数分かかります）　（止める：Esc）');
+      renderSide();
+      var es = new EventSource('/api/run/' + r.id + '/events?t=' + TOKEN);
+      es.onmessage = function (m) {
+        var ev = JSON.parse(m.data);
+        if (ev.type === 'start') log('muted', '（AI に渡す道具：' + ev.tools + '。書き込みはできません）');
+        else if (ev.type === 'error') log('err', '✖ ' + ev.text);
+        else if (ev.type === 'result') { log('ok', '✔ AI がコードを読み終えました（やりとり ' + (ev.turns || '?') + ' 回）'); if (ev.usage) log('muted', '使ったトークン：' + fmtUsage(ev.usage)); }
+        else if (ev.type === 'done') {
+          es.close(); running = null; design = ev.design;
+          if (ev.reverse && ev.reverse.counts) {
+            var c = ev.reverse.counts;
+            log('ok', '✔ 出典を照合しました：部品 ' + c.panels.kept + '/' + c.panels.proposed + '・つながり ' + c.links.kept + '/' + c.links.proposed + '・共通の約束 ' + c.shared.kept + '/' + c.shared.proposed + ' を図に入れました');
+            ev.reverse.unverified.forEach(function (u) { log('err', '⚠ 照合できず、図に入れませんでした（' + (KIND[u.kind] || u.kind) + '）：' + (u.kind === 'link' ? (u.fromName || u.from) + ' → ' + (u.toName || u.to) : (u.name || u.text || '')) + ' — ' + u.reason); });
+            if (ev.reverse.backup) log('muted', '前の構成図は kumitate.backup.json に残しました。');
+          }
+          ev.drift.forEach(function (d) { log('err', '⚠ ' + d.text); });
+          api('GET', '/api/state').then(function (s) { design = s.design; issues = s.lint; fillHeader(); render(); });
+        }
+      };
+      es.onerror = function () { if (running) { es.close(); running = null; log('err', '接続が切れました。画面を再読み込みしてください。'); renderSide(); } };
+    }).catch(function (e) { log('err', '✖ ' + e.message); });
+  };
   document.getElementById('exportFmt').onchange = function (e) {
     var f = e.target.value; if (!f) return;
     clearTimeout(saveTimer);

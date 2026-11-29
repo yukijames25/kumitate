@@ -1,0 +1,12 @@
+{
+  "about": "読み手のテスト（nanashi）。質問と正解は、図も文章も作る前に、コードを読んで手で書いた。採点は手で、下の「正解の条件」のとおりに行う。文書に書かれていないので「分からない」と答えた場合は、誤答ではなく「分からない」に数える（どちらも正答ではない）。",
+  "codebase": "nanashi (commit 1d8469e)",
+  "questions": [
+    { "id": "Q1", "q": "tools/build.mjs が読み込むファイルを、2つ挙げてください。", "answer": ["src/index.template.html", "src/core.js"], "rule": "2つとも合っていれば正答" },
+    { "id": "Q2", "q": "tools/build.mjs が書き出すファイルは、どれですか。", "answer": ["index.html"], "rule": "プロジェクト直下の index.html と答えれば正答" },
+    { "id": "Q3", "q": "src/core.js を読み込む、またはその関数を呼ぶファイルを、すべて挙げてください。", "answer": ["tools/build.mjs", "tools/cli.mjs", "tests/run_tests.mjs", "tests/score_trial.mjs", "src/index.template.html"], "rule": "5つすべてを挙げ、ほかのファイルを挙げていなければ正答（core の写しを埋め込んだ index.html を足すのは可）" },
+    { "id": "Q4", "q": "tests/run_tests.mjs が読み込む、テスト用のデータのファイルは、どれですか。", "answer": ["tests/corpus.json"], "rule": "tests/corpus.json と答えれば正答" },
+    { "id": "Q5", "q": "画面（src/index.template.html）が、名前を伏せるボタンの処理で呼ぶ本体（Nanashi）の関数を、2つ挙げてください。", "answer": ["mask", "leftovers"], "rule": "mask と leftovers の2つとも合っていれば正答" },
+    { "id": "Q6", "q": "tools/cli.mjs が受け付ける命令（最初の引数）を、2つ挙げてください。", "answer": ["mask", "restore"], "rule": "mask と restore の2つとも合っていれば正答" }
+  ]
+}

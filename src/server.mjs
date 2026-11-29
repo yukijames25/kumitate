@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { normalize, emptyDesign, lint, buildPrompt, parseResult, findDrift, STATUS, EXAMPLE } from './design.mjs';
 import { usageOf, addUsage } from './usage.mjs';
 import { exportFiles } from './export.mjs';
+import { reverse, READ_ONLY_TOOLS } from './reverse.mjs';
 import os from 'node:os';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -21,6 +22,7 @@ const project = path.resolve(positional[0] || process.cwd());
 const port = Number(opt('--port', process.env.KUMITATE_PORT || 4317));
 const token = process.env.KUMITATE_TOKEN || crypto.randomBytes(16).toString('hex');
 const designPath = path.join(project, 'kumitate.json');
+const backupPath = path.join(project, 'kumitate.backup.json');
 // テストでは偽の Claude を使う：KUMITATE_CLAUDE_CMD='["node","tests/fake-claude.mjs"]'
 const claudeCmd = process.env.KUMITATE_CLAUDE_CMD ? JSON.parse(process.env.KUMITATE_CLAUDE_CMD) : ['claude'];
 
@@ -57,7 +59,7 @@ function changedBetween(a, b) {
   const files = [];
   for (const [k, v] of b) if (a.get(k) !== v) files.push(k);
   for (const k of a.keys()) if (!b.has(k)) files.push(k);
-  return files.filter(f => f !== 'kumitate.json');
+  return files.filter(f => f !== 'kumitate.json' && f !== 'kumitate.backup.json');
 }
 
 // --- AI の実行 ---
@@ -147,6 +149,42 @@ function startRun({ mode, panelId, instruction, allowBash, model, guard = true, 
     else if (!finalText && stderr.trim()) emit(run, { type: 'error', text: stderr.trim().slice(-400) });
     finish(run, loadDesign(), loginProblem ? null : finalText, before);
   });
+  return run;
+}
+
+// --- コードから構成図を作る（読むだけ。出典を機械で照合し、通ったものだけを図にする） ---
+const SYSTEM_REVERSE = [
+  'あなたは kumitate（構成図を描いてコードを作るツール）から呼ばれています。',
+  '今あるコードを読み、構成図を出典つきで書き出します。ファイルは変更しません。コードで確かめられないことは書きません。',
+].join('\n');
+function startReverse({ model }) {
+  const old = loadDesign();
+  const id = crypto.randomBytes(6).toString('hex');
+  const run = { id, mode: 'reverse', panelId: null, events: [], clients: new Set(), done: false, proc: null };
+  runs.set(id, run);
+  const before = snapshot();
+  emit(run, { type: 'start', mode: 'reverse', tools: READ_ONLY_TOOLS, guard: false, resumed: false });
+  const end = (extra = {}) => {
+    const changed = changedBetween(before, snapshot());
+    const drift = changed.map(f => ({ file: f, text: `読むだけのはずが ${f} が変わりました` }));
+    run.done = true;
+    emit(run, { type: 'done', changed, drift, result: null, checks: [], design: loadDesign(), ...extra });
+    for (const res of run.clients) res.end();
+    run.clients.clear();
+  };
+  reverse(project, { claudeCmd, model: MODELS.includes(model) ? model : '', system: SYSTEM_REVERSE, prevUsage: old.usage, onSpawn: p => { run.proc = p; } })
+    .then(design => {
+      const u = design.reverse?.usage || null;
+      emit(run, { type: 'result', ok: true, turns: u?.turns, cost: u?.costUsd, usage: u });
+      if (old.panels.length) fs.writeFileSync(backupPath, JSON.stringify(old, null, 2) + '\n');   // 置き換える前の図を残す
+      const saved = saveDesign(design);
+      end({ reverse: { counts: saved.reverse?.counts || null, unverified: saved.unverified || [], backup: old.panels.length > 0 } });
+    })
+    .catch(e => {
+      emit(run, { type: 'error', text: String(e.message || e) });
+      if (e.usage) { const d = loadDesign(); d.usage = addUsage(d.usage, e.usage); saveDesign(d); }   // 失敗しても、使ったトークンは記録する
+      end();
+    });
   return run;
 }
 
@@ -257,6 +295,11 @@ export const server = http.createServer(async (req, res) => {
       if ([...runs.values()].some(r => !r.done)) return send(res, 409, { error: '別の作業が動いています。終わってから押してください。' });
       const run = startRun({ mode: b.mode, panelId: b.panelId || null, instruction: String(b.instruction || ''), allowBash: !!b.allowBash, model: String(b.model || ''), guard: b.guard !== false, resume: !!b.resume });
       return send(res, 200, { id: run.id });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/reverse') {
+      const b = await readBody(req);
+      if ([...runs.values()].some(r => !r.done)) return send(res, 409, { error: '別の作業が動いています。終わってから押してください。' });
+      return send(res, 200, { id: startReverse({ model: String(b.model || '') }).id });
     }
     let m;
     if (req.method === 'GET' && (m = url.pathname.match(/^\/api\/run\/([0-9a-f]+)\/events$/))) {

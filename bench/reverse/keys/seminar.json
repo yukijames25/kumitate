@@ -1,0 +1,28 @@
+{
+  "name": "seminar",
+  "about": "ゼミ文庫。bench/seminar.kumitate.json を Claude Code に1回で作らせたコード（bench/reverse/seminar-app）。正解は、測定の前に、作られたコードを読んで手で書いた。元の設計図の5部品・4つながりに、Claude Code が足したテスト（test.js）を加えてある。",
+  "dir": "bench/reverse/seminar-app",
+  "components": [
+    { "name": "本の一覧画面", "required": true, "files": ["public/index.html", "public/app.js"] },
+    { "name": "本の登録画面", "required": true, "files": ["public/add.html"] },
+    { "name": "サーバ", "required": true, "files": ["server.js"] },
+    { "name": "貸し借りのルール", "required": true, "files": ["rules.js"] },
+    { "name": "データ保存", "required": true, "files": ["store.js"] },
+    { "name": "テスト", "required": true, "files": ["test.js"] }
+  ],
+  "deps": [
+    { "from": "public/app.js", "to": "server.js", "how": "fetch('/api/books')・fetch('/api/loans')・fetch('/api/returns')", "required": true },
+    { "from": "public/add.html", "to": "server.js", "how": "fetch('/api/books') で POST", "required": true },
+    { "from": "server.js", "to": "rules.js", "how": "require('./rules')、rules.canBorrow・rules.dueDateFrom", "required": true },
+    { "from": "server.js", "to": "store.js", "how": "require('./store')、store.load・store.save", "required": true },
+    { "from": "test.js", "to": "rules.js", "how": "require('./rules')", "required": true },
+    { "from": "test.js", "to": "store.js", "how": "require('./store')", "required": true },
+    { "from": "test.js", "to": "server.js", "how": "require('./server')、HTTP で /api/books など", "required": true },
+    { "from": "public/index.html", "to": "public/app.js", "how": "<script src=\"/app.js\">（同じ部品の中）", "required": false },
+    { "from": "public/index.html", "to": "public/add.html", "how": "<a href=\"/add.html\">（画面の移動）", "required": false },
+    { "from": "public/add.html", "to": "public/index.html", "how": "<a href=\"/\">（画面の移動）", "required": false },
+    { "from": "server.js", "to": "public/index.html", "how": "public/ のファイルを配る", "required": false },
+    { "from": "server.js", "to": "public/app.js", "how": "public/ のファイルを配る", "required": false },
+    { "from": "server.js", "to": "public/add.html", "how": "public/ のファイルを配る", "required": false }
+  ]
+}

@@ -21,6 +21,17 @@ export function newId(prefix, existing) {
   return id;
 }
 
+/** 出典（ファイル・行・引用）の形をそろえる。形が壊れたものは捨てる */
+export function cleanEvidence(list) {
+  const out = [];
+  for (const e of Array.isArray(list) ? list : []) {
+    const s = Number(e?.startLine), t = Number(e?.endLine ?? e?.startLine);
+    if (!e || !e.file || !Number.isInteger(s) || !Number.isInteger(t)) continue;
+    out.push({ file: String(e.file).replace(/\\/g, '/'), startLine: s, endLine: t, quote: String(e.quote || ''), ...(e.how ? { how: String(e.how) } : {}) });
+  }
+  return out;
+}
+
 /** 設計図の形を確かめ、壊れた部分を直して返す（読み込み時に必ず通す） */
 export function normalize(d) {
   const out = emptyDesign(d?.title || '新しいアプリ');
@@ -29,6 +40,10 @@ export function normalize(d) {
   out.shared = String(d?.shared || '');
   if (d?.usage && typeof d.usage === 'object') out.usage = d.usage;
   if (d?.session && typeof d.session.id === 'string') out.session = { id: d.session.id, at: String(d.session.at || '') };
+  // 「コードから作る」（src/reverse.mjs）の結果：出典、照合できなかった項目、そのときの数
+  if (Array.isArray(d?.sharedItems)) out.sharedItems = d.sharedItems.filter(s => s && s.text).map(s => ({ text: String(s.text), evidence: cleanEvidence(s.evidence) }));
+  if (Array.isArray(d?.unverified)) out.unverified = d.unverified.filter(u => u && typeof u === 'object');
+  if (d?.reverse && typeof d.reverse === 'object') out.reverse = d.reverse;
   const ids = new Set();
   for (const p of Array.isArray(d?.panels) ? d.panels : []) {
     if (!p || !p.id || ids.has(p.id)) continue;
@@ -43,10 +58,14 @@ export function normalize(d) {
       x: Number.isFinite(p.x) ? p.x : 40, y: Number.isFinite(p.y) ? p.y : 40,
       lastRun: p.lastRun || null,
     });
+    const ev = cleanEvidence(p.evidence);
+    if (ev.length) out.panels[out.panels.length - 1].evidence = ev;
   }
   for (const l of Array.isArray(d?.links) ? d.links : []) {
     if (!l || !ids.has(l.from) || !ids.has(l.to) || l.from === l.to) continue;
     out.links.push({ id: String(l.id || `L${out.links.length + 1}`), from: l.from, to: l.to, label: String(l.label || '') });
+    const ev = cleanEvidence(l.evidence);
+    if (ev.length) out.links[out.links.length - 1].evidence = ev;
   }
   return out;
 }

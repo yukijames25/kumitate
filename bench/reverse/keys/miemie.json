@@ -1,0 +1,22 @@
+{
+  "name": "miemie",
+  "about": "miemie（Google ドライブの共有の点検。Apps Script 1ファイル）。公開リポジトリのコミット a2942a3 を一時フォルダにコピーして測る。正解は、測定の前に、コードを読んで手で書いた。本体が1ファイルなので、部品は少ない。docs/ の下にある調査用のスクリプトは「あってもなくてもよい」にした。",
+  "commit": "a2942a3",
+  "components": [
+    { "name": "点検の本体（Apps Script）", "required": true, "files": ["src/Code.gs"] },
+    { "name": "テストの土台（偽の Google サービス）", "required": true, "files": ["tests/harness.mjs"] },
+    { "name": "テスト", "required": true, "files": ["tests/run_tests.mjs"] },
+    { "name": "Apps Script の設定", "required": false, "files": ["src/appsscript.json"] },
+    { "name": "正解表（データ）", "required": false, "files": ["tests/answer_key.json"] },
+    { "name": "調査用の小さなベンチ", "required": false, "files": ["docs/research/国際学会 EMNLP 2026 からの候補/pilot_bench/check.py", "docs/research/国際学会 EMNLP 2026 からの候補/pilot_bench/make_tasks.py"] },
+    { "name": "README 用の画像のもと", "required": false, "files": ["assets/hero.html"] }
+  ],
+  "deps": [
+    { "from": "tests/harness.mjs", "to": "src/Code.gs", "how": "fs.readFileSync(path.join(here, '..', 'src', 'Code.gs')) を vm で動かす", "required": true },
+    { "from": "tests/run_tests.mjs", "to": "tests/harness.mjs", "how": "import { makeEnv, resultRows, CODE } from './harness.mjs'", "required": true },
+    { "from": "tests/run_tests.mjs", "to": "src/Code.gs", "how": "env.context.miemieStart() など（土台を通して呼ぶ）", "required": false },
+    { "from": "tests/run_tests.mjs", "to": "tests/answer_key.json", "how": "answer_key.json を読む", "required": false },
+    { "from": "tests/run_tests.mjs", "to": "src/appsscript.json", "how": "appsscript.json を読んで権限を確かめる", "required": false },
+    { "from": "docs/research/国際学会 EMNLP 2026 からの候補/pilot_bench/check.py", "to": "docs/research/国際学会 EMNLP 2026 からの候補/pilot_bench/make_tasks.py", "how": "from make_tasks import HOLIDAYS, ini", "required": false }
+  ]
+}

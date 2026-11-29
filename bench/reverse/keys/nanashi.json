@@ -1,0 +1,30 @@
+{
+  "name": "nanashi",
+  "about": "nanashi（名簿の名前を伏せてから AI に貼るための、1枚の HTML）。公開リポジトリのコミット 1d8469e を一時フォルダにコピーして測る。正解は、測定の前に、コードを読んで手で書いた。",
+  "commit": "1d8469e",
+  "components": [
+    { "name": "仮名化の本体", "required": true, "files": ["src/core.js"] },
+    { "name": "画面のひな形", "required": true, "files": ["src/index.template.html"] },
+    { "name": "ビルド", "required": true, "files": ["tools/build.mjs"] },
+    { "name": "コマンドライン", "required": true, "files": ["tools/cli.mjs"] },
+    { "name": "テスト", "required": true, "files": ["tests/run_tests.mjs"] },
+    { "name": "代役テストの採点", "required": true, "files": ["tests/score_trial.mjs"] },
+    { "name": "テスト用の文例づくり", "required": true, "files": ["tests/make_corpus.py"] },
+    { "name": "配布する1枚の HTML（ビルドの出力）", "required": false, "files": ["index.html"] },
+    { "name": "テスト用の文例（データ）", "required": false, "files": ["tests/corpus.json"] },
+    { "name": "README 用の画像のもと", "required": false, "files": ["assets/hero.html"] }
+  ],
+  "deps": [
+    { "from": "tools/build.mjs", "to": "src/index.template.html", "how": "fs.readFileSync(path.join(root, 'src', 'index.template.html'))", "required": true },
+    { "from": "tools/build.mjs", "to": "src/core.js", "how": "fs.readFileSync(path.join(root, 'src', 'core.js'))", "required": true },
+    { "from": "tools/cli.mjs", "to": "src/core.js", "how": "require('../src/core.js')", "required": true },
+    { "from": "tests/run_tests.mjs", "to": "src/core.js", "how": "src/core.js を読み、index.html の中身と比べる", "required": true },
+    { "from": "tests/score_trial.mjs", "to": "src/core.js", "how": "require('../src/core.js')", "required": true },
+    { "from": "src/index.template.html", "to": "src/core.js", "how": "Nanashi.parseRoster・Nanashi.mask・Nanashi.leftovers・Nanashi.restore を呼ぶ", "required": true },
+    { "from": "tools/build.mjs", "to": "index.html", "how": "fs.writeFileSync（出力）", "required": false },
+    { "from": "tests/run_tests.mjs", "to": "index.html", "how": "index.html を読んで、埋め込まれた core を動かす", "required": false },
+    { "from": "tests/run_tests.mjs", "to": "tests/corpus.json", "how": "corpus.json を読む", "required": false },
+    { "from": "tests/make_corpus.py", "to": "tests/corpus.json", "how": "corpus.json を書き出す", "required": false },
+    { "from": "index.html", "to": "src/core.js", "how": "core.js の写しを埋め込んでいる（ビルドの結果）", "required": false }
+  ]
+}
