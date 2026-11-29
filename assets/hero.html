@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>kumitate hero</title>
+<!-- Source of assets/hero.png. app.png is a real screenshot of kumitate (header row cropped: it shows a local path). -->
+<style>
+  :root { --paper:#f7f6f1; --ink:#1d2327; --sub:#5f6a70; --accent:#c4622d; --line:#d8d4c9; }
+  html, body { margin:0; width:1600px; height:900px; background:var(--paper); overflow:hidden; font-family:"Noto Sans JP","Yu Gothic",sans-serif; }
+  .left { position:absolute; left:90px; top:170px; width:560px; }
+  .word { font-size:116px; font-weight:900; color:var(--ink); letter-spacing:-0.03em; line-height:1; }
+  .word .m { color:var(--accent); }
+  .tag { margin-top:40px; font-size:44px; font-weight:900; color:var(--ink); line-height:1.35; }
+  .sub { margin-top:22px; font-size:24px; color:var(--sub); line-height:1.65; }
+  .shot { position:absolute; right:60px; top:110px; width:860px; height:560px; overflow:hidden; border:3px solid var(--ink); border-radius:16px; box-shadow:12px 12px 0 var(--line); background:#fff; }
+  .shot img { position:absolute; left:-8px; top:-84px; width:1160px; }
+  .steps { position:absolute; right:60px; top:700px; width:860px; display:flex; gap:14px; }
+  .steps div { flex:1; background:#fff; border:2px solid var(--ink); border-radius:12px; padding:12px 14px; font-size:20px; font-weight:700; color:var(--ink); }
+  .steps b { color:var(--accent); margin-right:6px; }
+</style>
+</head>
+<body>
+  <div class="left">
+    <div class="word">kumi<span class="m">tate</span></div>
+    <div class="tag">構成図を描けば、<br>AI が組み立てる。</div>
+    <div class="sub">部品のパネルを並べて矢印でつなぎ、<br>部品ごとに「作る」「直す」を押すと<br>Claude Code が書く。担当外のファイルを<br>触ったら知らせる。</div>
+  </div>
+  <div class="shot"><img src="app.png" alt=""></div>
+  <div class="steps"><div><b>1</b>パネルを置く</div><div><b>2</b>矢印で約束を書く</div><div><b>3</b>AI で作る・直す</div></div>
+</body>
+</html>

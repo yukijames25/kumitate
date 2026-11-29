@@ -1,0 +1,10 @@
+{
+  "name": "kumitate",
+  "version": "0.1.0",
+  "description": "Design software as panels and arrows, then let Claude Code build or fix each part",
+  "type": "module",
+  "bin": { "kumitate": "src/server.mjs" },
+  "scripts": { "test": "node tests/run_tests.mjs" },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}

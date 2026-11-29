@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kumitate — 構成図からコードへ</title>
+<style>
+  :root { --paper:#f7f6f1; --ink:#1d2327; --sub:#5f6a70; --line:#d8d4c9; --accent:#c4622d; --todo:#8a949a; --running:#2b6cb0; --done:#2f8f6b; --needsFix:#d9902b; --drift:#c53030; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--paper); color:var(--ink); font-family:"Yu Gothic UI","Meiryo","Noto Sans JP",sans-serif; }
+  body { display:grid; grid-template-rows:auto 1fr auto; grid-template-columns:1fr 360px; height:100vh; }
+  header { grid-column:1 / -1; display:flex; gap:8px; align-items:center; padding:8px 12px; border-bottom:1px solid var(--line); background:#fff; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0 8px 0 0; } header h1 span { color:var(--accent); }
+  header input { font:inherit; padding:4px 8px; border:1px solid var(--line); border-radius:6px; }
+  #title { width:180px; font-weight:700; } #summary { width:320px; } #stack { width:220px; }
+  button { font:inherit; font-size:14px; font-weight:700; padding:5px 12px; border-radius:7px; border:2px solid var(--ink); background:#fff; color:var(--ink); cursor:pointer; }
+  button.main { background:var(--ink); color:#fff; } button.ai { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  label.chk { font-size:13px; color:var(--sub); display:flex; align-items:center; gap:4px; }
+  #saved { font-size:12px; color:var(--sub); margin-left:auto; }
+  #canvasWrap { position:relative; overflow:auto; background-color:var(--paper);
+    background-image:linear-gradient(#e9e6dc 1px, transparent 1px), linear-gradient(90deg, #e9e6dc 1px, transparent 1px); background-size:24px 24px; }
+  #canvas { position:relative; width:2400px; height:1600px; }
+  svg#links { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  svg#links path { stroke:var(--ink); stroke-width:2; fill:none; }
+  svg#links path.sel { stroke:var(--accent); stroke-width:3; }
+  svg#links path.ghost { stroke:var(--accent); stroke-dasharray:6 4; }
+  svg#links marker path { fill:var(--ink); stroke:none; }
+  .lab { position:absolute; transform:translate(-50%,-50%); background:#fff; border:1px solid var(--line); border-radius:6px; padding:1px 6px; font-size:12px; max-width:190px; z-index:2; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lab.sel { border-color:var(--accent); color:var(--accent); font-weight:700; }
+  .lab.empty { color:#b0aa9c; }
+  .panel { position:absolute; width:240px; background:#fff; border:2px solid var(--ink); border-radius:12px; box-shadow:5px 5px 0 var(--line); user-select:none; }
+  .panel.sel { border-color:var(--accent); box-shadow:5px 5px 0 #f0cdb9; }
+  .panel .hd { display:flex; align-items:center; gap:6px; padding:7px 10px; border-bottom:1px solid var(--line); cursor:grab; }
+  .panel .hd b { flex:1; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .panel .id { font-size:11px; color:var(--sub); font-family:Consolas,monospace; }
+  .badge { font-size:11px; font-weight:700; color:#fff; padding:1px 7px; border-radius:10px; white-space:nowrap; }
+  .panel .bd { padding:7px 10px 9px; font-size:12.5px; color:var(--sub); line-height:1.5; }
+  .panel .files { font-family:Consolas,monospace; font-size:11.5px; color:var(--ink); margin-top:4px; word-break:break-all; }
+  .port { position:absolute; right:-9px; top:50%; width:16px; height:16px; margin-top:-8px; border-radius:50%; background:var(--accent); border:2px solid #fff; cursor:crosshair; box-shadow:0 0 0 1px var(--accent); }
+  .panel.running .hd { background:repeating-linear-gradient(45deg,#e8f0fb,#e8f0fb 8px,#fff 8px,#fff 16px); }
+  aside { border-left:1px solid var(--line); background:#fff; overflow:auto; padding:12px; grid-row:2 / 4; grid-column:2; }
+  aside h2 { font-size:16px; margin:4px 0 8px; }
+  aside label { display:block; font-size:12px; color:var(--sub); margin:10px 0 3px; font-weight:700; }
+  aside input, aside textarea { width:100%; font:inherit; font-size:14px; padding:6px 8px; border:1px solid var(--line); border-radius:7px; }
+  aside textarea { min-height:70px; resize:vertical; }
+  aside .row { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .hint { font-size:12px; color:var(--sub); line-height:1.5; }
+  .issue { font-size:12.5px; padding:4px 8px; border-radius:6px; margin:4px 0; }
+  .issue.warn { background:#fff4e5; } .issue.error { background:#fde8e8; } .issue.info { background:#f2f1ec; }
+  .last { background:#f7f6f1; border-radius:8px; padding:8px; font-size:12.5px; margin-top:10px; line-height:1.5; }
+  .last .drift { color:var(--drift); font-weight:700; }
+  #log { grid-column:1; border-top:1px solid var(--line); background:#14181b; color:#e8ecef; font-family:Consolas,"Yu Gothic UI",monospace; font-size:12.5px; height:190px; overflow:auto; padding:8px 12px; }
+  #log .t { color:#e8ecef; white-space:pre-wrap; } #log .tool { color:#8fb8de; } #log .err { color:#ff8a80; font-weight:700; } #log .ok { color:#7ee0a8; font-weight:700; } #log .muted { color:#8b949e; }
+  #promptBox { white-space:pre-wrap; font-family:Consolas,monospace; font-size:11.5px; background:#f7f6f1; border-radius:8px; padding:8px; max-height:260px; overflow:auto; }
+  .empty-msg { position:absolute; left:40px; top:40px; color:var(--sub); font-size:15px; line-height:1.8; background:#fffdf7; border:2px dashed var(--line); border-radius:12px; padding:16px 20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>kumitate <span>構成図からコードへ</span></h1>
+  <input id="title" placeholder="アプリの名前">
+  <input id="summary" placeholder="何をするアプリか（一言）">
+  <input id="stack" placeholder="使う技術（例：Python、React）">
+  <button id="addPanel">＋ 部品</button>
+  <button id="loadExample">例を読み込む</button>
+  <button id="checkAll">設計とコードを照らす</button>
+  <button id="buildAll" class="ai">全体を AI で作る</button>
+  <label class="chk">モデル <select id="model"><option value="">いつもの</option><option value="fable">Fable</option><option value="opus">Opus</option><option value="sonnet">Sonnet</option><option value="haiku">Haiku</option></select></label>
+  <label class="chk"><input type="checkbox" id="allowBash"> AI がテストなどのコマンドを実行してよい</label>
+  <span id="saved"></span>
+</header>
+<div id="canvasWrap"><div id="canvas"><svg id="links"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1d2327" stroke="none"/></marker></defs></svg></div></div>
+<aside id="side"></aside>
+<div id="log"><div class="muted">ここに AI の作業の様子が流れます。</div></div>
+
+<script>
+(function () {
+  'use strict';
+  var TOKEN = '__KUMITATE_TOKEN__';
+  var STATUS = { todo: '未着手', running: 'AI が作業中', done: 'できた', needsFix: '直す必要あり', drift: '設計からはみ出し' };
+  var design = null, issues = [], sel = null, running = null, saveTimer = null;
+  var canvas = document.getElementById('canvas'), svg = document.getElementById('links'), side = document.getElementById('side'), logEl = document.getElementById('log');
+
+  function api(method, url, body) {
+    return fetch(url, { method: method, headers: { 'Content-Type': 'application/json', 'X-Kumitate-Token': TOKEN }, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.status); return j; }); });
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function el(tag, attrs, html) { var e = document.createElement(tag); for (var k in attrs || {}) e.setAttribute(k, attrs[k]); if (html != null) e.innerHTML = html; return e; }
+  function panelById(id) { return design.panels.filter(function (p) { return p.id === id; })[0]; }
+  function nextId(prefix, list) { var n = 1; var ids = list.map(function (x) { return x.id; }); while (ids.indexOf(prefix + n) >= 0) n++; return prefix + n; }
+
+  // ---------- 保存 ----------
+  function changed() {
+    document.getElementById('saved').textContent = '保存中…';
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      api('PUT', '/api/design', design).then(function (r) { design = r.design; issues = r.lint; document.getElementById('saved').textContent = '保存しました（kumitate.json）'; renderSide(); })
+        .catch(function (e) { document.getElementById('saved').textContent = '保存できませんでした：' + e.message; });
+    }, 500);
+  }
+
+  // ---------- 描画 ----------
+  function render() {
+    Array.prototype.slice.call(canvas.querySelectorAll('.panel,.lab,.empty-msg')).forEach(function (n) { n.remove(); });
+    if (!design.panels.length) {
+      canvas.appendChild(el('div', { class: 'empty-msg' }, '<b>まだ部品がありません。</b><br>「＋ 部品」か、何もないところをダブルクリックで部品を置きます。<br>部品の右の <span style="color:#c4622d">●</span> を別の部品までドラッグすると、矢印でつながります。<br>まず形を見たいときは「例を読み込む」を押してください。'));
+    }
+    design.panels.forEach(function (p) {
+      var d = el('div', { class: 'panel' + (sel && sel.type === 'panel' && sel.id === p.id ? ' sel' : '') + (p.status === 'running' ? ' running' : ''), 'data-id': p.id });
+      d.style.left = p.x + 'px'; d.style.top = p.y + 'px';
+      d.innerHTML = '<div class="hd"><b>' + esc(p.name) + '</b><span class="id">' + esc(p.id) + '</span><span class="badge" style="background:var(--' + p.status + ')">' + STATUS[p.status] + '</span></div>' +
+        '<div class="bd">' + esc(p.role || '（役割を書いてください）').slice(0, 120) + (p.files.length ? '<div class="files">' + p.files.map(esc).join('<br>') + '</div>' : '') + '</div><div class="port" title="ドラッグして別の部品につなぐ"></div>';
+      canvas.appendChild(d);
+      bindPanel(d, p);
+    });
+    drawLinks();
+    renderSide();
+  }
+  function center(p, side) {
+    var n = canvas.querySelector('.panel[data-id="' + p.id + '"]');
+    var w = n ? n.offsetWidth : 240, h = n ? n.offsetHeight : 90;
+    return { x: p.x + (side === 'r' ? w : side === 'l' ? 0 : w / 2), y: p.y + h / 2, w: w, h: h };
+  }
+  function edgePoints(a, b) {
+    var A = center(a), B = center(b);
+    var ax = A.x + (B.x > A.x ? A.w / 2 : -A.w / 2), bx = B.x + (B.x > A.x ? -B.w / 2 : B.w / 2);
+    if (Math.abs(B.x - A.x) < (A.w + B.w) / 2) { ax = A.x; bx = B.x; return { ax: ax, ay: A.y + (B.y > A.y ? A.h / 2 : -A.h / 2), bx: bx, by: B.y + (B.y > A.y ? -B.h / 2 : B.h / 2), v: true }; }
+    return { ax: ax, ay: A.y, bx: bx, by: B.y, v: false };
+  }
+  function drawLinks() {
+    Array.prototype.slice.call(svg.querySelectorAll('path:not(marker path)')).forEach(function (n) { if (!n.closest('marker')) n.remove(); });
+    canvas.querySelectorAll('.lab').forEach(function (n) { n.remove(); });
+    design.links.forEach(function (l) {
+      var a = panelById(l.from), b = panelById(l.to); if (!a || !b) return;
+      var e = edgePoints(a, b);
+      // 行きと帰りの2本があるときは、上下（左右）にずらして重ならないようにする
+      if (design.links.some(function (x) { return x.from === l.to && x.to === l.from; })) {
+        var off = l.from < l.to ? -14 : 14;
+        if (e.v) { e.ax += off; e.bx += off; } else { e.ay += off; e.by += off; }
+      }
+      var c = e.v ? 'M' + e.ax + ',' + e.ay + ' C' + e.ax + ',' + (e.ay + e.by) / 2 + ' ' + e.bx + ',' + (e.ay + e.by) / 2 + ' ' + e.bx + ',' + e.by
+                  : 'M' + e.ax + ',' + e.ay + ' C' + (e.ax + e.bx) / 2 + ',' + e.ay + ' ' + (e.ax + e.bx) / 2 + ',' + e.by + ' ' + e.bx + ',' + e.by;
+      var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', c); path.setAttribute('marker-end', 'url(#arrow)');
+      if (sel && sel.type === 'link' && sel.id === l.id) path.setAttribute('class', 'sel');
+      svg.appendChild(path);
+      var lab = el('div', { class: 'lab' + (sel && sel.type === 'link' && sel.id === l.id ? ' sel' : '') + (l.label ? '' : ' empty') }, esc(l.label || '何を渡す？'));
+      lab.style.left = ((e.ax + e.bx) / 2) + 'px'; lab.style.top = ((e.ay + e.by) / 2 - (e.v ? 0 : 16)) + 'px';
+      lab.title = l.label || 'クリックして、渡すものを書く';
+      lab.addEventListener('click', function (ev) { ev.stopPropagation(); select({ type: 'link', id: l.id }); });
+      canvas.appendChild(lab);
+    });
+  }
+
+  // ---------- 操作 ----------
+  function bindPanel(node, p) {
+    var hd = node.querySelector('.hd'), port = node.querySelector('.port');
+    node.addEventListener('pointerdown', function (ev) { if (ev.target !== port) select({ type: 'panel', id: p.id }, true); });
+    hd.addEventListener('pointerdown', function (ev) {
+      ev.preventDefault();
+      var sx = ev.clientX, sy = ev.clientY, ox = p.x, oy = p.y, moved = false;
+      hd.setPointerCapture(ev.pointerId);
+      function mv(e) { moved = true; p.x = Math.max(0, Math.round((ox + e.clientX - sx) / 8) * 8); p.y = Math.max(0, Math.round((oy + e.clientY - sy) / 8) * 8); node.style.left = p.x + 'px'; node.style.top = p.y + 'px'; drawLinks(); }
+      function up() { hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); if (moved) changed(); }
+      hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up);
+    });
+    port.addEventListener('pointerdown', function (ev) {
+      ev.preventDefault(); ev.stopPropagation();
+      var rect = canvas.getBoundingClientRect();
+      var ghost = document.createElementNS('http://www.w3.org/2000/svg', 'path'); ghost.setAttribute('class', 'ghost'); svg.appendChild(ghost);
+      var start = center(p, 'r');
+      function mv(e) { var x = e.clientX - rect.left, y = e.clientY - rect.top; ghost.setAttribute('d', 'M' + start.x + ',' + start.y + ' L' + x + ',' + y); }
+      function up(e) {
+        document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); ghost.remove();
+        var target = document.elementFromPoint(e.clientX, e.clientY); target = target && target.closest('.panel');
+        if (target && target.getAttribute('data-id') !== p.id) {
+          var to = target.getAttribute('data-id');
+          if (!design.links.some(function (l) { return l.from === p.id && l.to === to; })) {
+            var id = nextId('L', design.links);
+            design.links.push({ id: id, from: p.id, to: to, label: '' });
+            select({ type: 'link', id: id }); changed();
+          }
+        }
+      }
+      document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
+    });
+  }
+  function addPanel(x, y) {
+    var id = nextId('P', design.panels);
+    design.panels.push({ id: id, name: '新しい部品', role: '', files: [], notes: '', status: 'todo', x: x, y: y, lastRun: null });
+    sel = { type: 'panel', id: id }; render(); changed();
+    setTimeout(function () { var i = document.getElementById('f-name'); if (i) { i.focus(); i.select(); } }, 30);
+  }
+  document.getElementById('canvasWrap').addEventListener('dblclick', function (ev) {
+    if (ev.target.closest('.panel') || ev.target.closest('.lab')) return;
+    var r = canvas.getBoundingClientRect(); addPanel(Math.round((ev.clientX - r.left - 120) / 8) * 8, Math.round((ev.clientY - r.top - 30) / 8) * 8);
+  });
+  document.getElementById('canvasWrap').addEventListener('pointerdown', function (ev) { if (ev.target === canvas || ev.target === svg || ev.target.id === 'canvasWrap') select(null); });
+  document.getElementById('addPanel').onclick = function () { var n = design.panels.length; addPanel(40 + (n % 4) * 300, 60 + Math.floor(n / 4) * 200); };
+  document.getElementById('loadExample').onclick = function () {
+    if (design.panels.length && !confirm('今の構成図を「やることリスト」の例で置き換えます。よろしいですか？')) return;
+    api('POST', '/api/example').then(function (r) { design = r.design; issues = r.lint; sel = null; fillHeader(); render(); });
+  };
+  ['title', 'summary', 'stack'].forEach(function (k) { document.getElementById(k).addEventListener('input', function (e) { design[k] = e.target.value; changed(); }); });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Delete' || !sel || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+    removeSelected();
+  });
+  function removeSelected() {
+    if (!sel) return;
+    if (sel.type === 'panel') {
+      var p = panelById(sel.id);
+      if (!confirm('部品「' + p.name + '」と、そのつながりを消します（作ったファイルは消しません）。')) return;
+      design.panels = design.panels.filter(function (x) { return x.id !== sel.id; });
+      design.links = design.links.filter(function (l) { return l.from !== sel.id && l.to !== sel.id; });
+    } else design.links = design.links.filter(function (l) { return l.id !== sel.id; });
+    sel = null; render(); changed();
+  }
+  function select(s, keepCanvas) {
+    var same = s && sel && s.type === sel.type && s.id === sel.id;
+    sel = s;
+    if (same) return;
+    if (keepCanvas) { canvas.querySelectorAll('.panel').forEach(function (n) { n.classList.toggle('sel', s && s.type === 'panel' && n.getAttribute('data-id') === s.id); }); drawLinks(); renderSide(); }
+    else render();
+  }
+
+  // ---------- 右の欄 ----------
+  function renderSide() {
+    var busy = !!running;
+    ['buildAll', 'checkAll'].forEach(function (id) { document.getElementById(id).disabled = busy || !design.panels.length; });
+    if (!sel) {
+      side.innerHTML = '<h2>構成図の点検</h2><p class="hint">部品をクリックすると、ここで役割・ファイルを書き、AI に作らせたり直させたりできます。矢印のラベルは、部品どうしの「約束」（受け渡すもの）として AI に伝わります。</p>' +
+        (issues.length ? issues.map(function (i) { return '<div class="issue ' + i.level + '">' + esc(i.text) + '</div>'; }).join('') : '<div class="issue info">気になる点はありません。</div>') +
+        '<label>依頼文の見本（全体を作るとき）</label><div class="row"><button id="showPromptAll">見る</button></div><div id="promptBox" hidden></div>';
+      document.getElementById('showPromptAll').onclick = function () { showPrompt({ mode: 'all' }); };
+      return;
+    }
+    if (sel.type === 'link') {
+      var l = design.links.filter(function (x) { return x.id === sel.id; })[0]; if (!l) { sel = null; return renderSide(); }
+      var a = panelById(l.from), b = panelById(l.to);
+      side.innerHTML = '<h2>つながり</h2><p class="hint"><b>' + esc(a.name) + '</b> → <b>' + esc(b.name) + '</b></p>' +
+        '<label>何を渡す・呼ぶか（AI への約束になります）</label><textarea id="f-label" placeholder="例：fetch で JSON {id, text, done} の配列 / save(todos) を呼ぶ">' + esc(l.label) + '</textarea>' +
+        '<div class="row"><button id="flip">向きを逆にする</button><button id="del">つながりを消す</button></div>';
+      document.getElementById('f-label').oninput = function (e) { l.label = e.target.value; drawLinks(); changed(); };
+      document.getElementById('flip').onclick = function () { var t = l.from; l.from = l.to; l.to = t; render(); changed(); };
+      document.getElementById('del').onclick = removeSelected;
+      return;
+    }
+    var p = panelById(sel.id); if (!p) { sel = null; return renderSide(); }
+    var ins = design.links.filter(function (x) { return x.to === p.id; }).map(function (x) { return '← ' + esc(panelById(x.from).name) + '：' + esc(x.label || '（未記入）'); });
+    var outs = design.links.filter(function (x) { return x.from === p.id; }).map(function (x) { return '→ ' + esc(panelById(x.to).name) + '：' + esc(x.label || '（未記入）'); });
+    var last = p.lastRun ? '<div class="last"><b>前回の AI の作業</b>（' + esc(new Date(p.lastRun.at).toLocaleString('ja-JP')) + '）<br>' + esc(p.lastRun.notes || '') +
+      (p.lastRun.files && p.lastRun.files.length ? '<br>変えたファイル：' + p.lastRun.files.map(esc).join('、') : '') +
+      (p.lastRun.drift && p.lastRun.drift.length ? p.lastRun.drift.map(function (d) { return '<br><span class="drift">⚠ ' + esc(d.text) + '</span>'; }).join('') : '') + '</div>' : '';
+    side.innerHTML = '<h2>部品 ' + esc(p.id) + ' <span class="badge" style="background:var(--' + p.status + ')">' + STATUS[p.status] + '</span></h2>' +
+      '<label>名前</label><input id="f-name" value="' + esc(p.name) + '">' +
+      '<label>役割（何をする部品か）</label><textarea id="f-role" placeholder="例：一覧を表示し、追加の入力欄を出す">' + esc(p.role) + '</textarea>' +
+      '<label>ファイル（1行に1つ。空なら AI が決めます）</label><textarea id="f-files" placeholder="src/app.js">' + esc(p.files.join('\n')) + '</textarea>' +
+      '<label>メモ（AI に伝えたい細かいこと）</label><textarea id="f-notes">' + esc(p.notes) + '</textarea>' +
+      '<label>つながり</label><div class="hint">' + (ins.concat(outs).join('<br>') || 'まだつながっていません') + '</div>' +
+      '<div class="row"><button class="ai" id="build"' + (busy ? ' disabled' : '') + '>この部品を AI で作る</button><button id="showPrompt">依頼文を見る</button></div>' +
+      '<label>直してほしいこと</label><textarea id="f-fix" placeholder="例：完了したものを一覧の下に回して、灰色にして"></textarea>' +
+      '<div class="row"><button class="ai" id="fix"' + (busy ? ' disabled' : '') + '>この指示で直す</button><button id="del">部品を消す</button></div>' +
+      last + '<div id="promptBox" hidden></div>' +
+      (issues.filter(function (i) { return i.panel === p.id; }).map(function (i) { return '<div class="issue ' + i.level + '">' + esc(i.text) + '</div>'; }).join(''));
+    document.getElementById('f-name').oninput = function (e) { p.name = e.target.value; refreshPanel(p); changed(); };
+    document.getElementById('f-role').oninput = function (e) { p.role = e.target.value; refreshPanel(p); changed(); };
+    document.getElementById('f-files').oninput = function (e) { p.files = e.target.value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean); refreshPanel(p); changed(); };
+    document.getElementById('f-notes').oninput = function (e) { p.notes = e.target.value; changed(); };
+    document.getElementById('build').onclick = function () { runAI({ mode: 'build', panelId: p.id }); };
+    document.getElementById('fix').onclick = function () {
+      var t = document.getElementById('f-fix').value.trim(); if (!t) { alert('直してほしいことを書いてください。'); return; }
+      runAI({ mode: 'fix', panelId: p.id, instruction: t });
+    };
+    document.getElementById('showPrompt').onclick = function () { showPrompt({ mode: 'build', panelId: p.id }); };
+    document.getElementById('del').onclick = removeSelected;
+  }
+  function refreshPanel(p) {
+    var n = canvas.querySelector('.panel[data-id="' + p.id + '"]'); if (!n) return;
+    n.querySelector('.hd b').textContent = p.name;
+    n.querySelector('.bd').innerHTML = esc(p.role || '（役割を書いてください）').slice(0, 120) + (p.files.length ? '<div class="files">' + p.files.map(esc).join('<br>') + '</div>' : '');
+    drawLinks();
+  }
+  function showPrompt(req) {
+    clearTimeout(saveTimer);
+    api('PUT', '/api/design', design).then(function () { return api('POST', '/api/prompt', req); }).then(function (r) {
+      var b = document.getElementById('promptBox'); b.hidden = false; b.textContent = r.prompt;
+    });
+  }
+
+  // ---------- AI ----------
+  function log(cls, text) { var d = el('div', { class: cls }); d.textContent = text; logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight; }
+  function runAI(req) {
+    clearTimeout(saveTimer);
+    req.allowBash = document.getElementById('allowBash').checked;
+    req.model = document.getElementById('model').value;
+    api('PUT', '/api/design', design).then(function () { return api('POST', '/api/run', req); }).then(function (r) {
+      running = r.id; logEl.innerHTML = '';
+      var what = req.mode === 'all' ? '全体を作る' : req.mode === 'check' ? '設計とコードを照らす（読むだけ）' : (req.mode === 'fix' ? '直す：' : '作る：') + panelById(req.panelId).name;
+      log('muted', '▶ ' + what + '　（止める：Esc）');
+      if (req.panelId) { panelById(req.panelId).status = 'running'; }
+      if (req.mode === 'all') design.panels.forEach(function (p) { p.status = 'running'; });
+      render();
+      var es = new EventSource('/api/run/' + r.id + '/events?t=' + TOKEN);
+      es.onmessage = function (m) {
+        var ev = JSON.parse(m.data);
+        if (ev.type === 'text') log('t', ev.text);
+        else if (ev.type === 'tool') log('tool', '  ⚙ ' + ev.text);
+        else if (ev.type === 'error') log('err', '✖ ' + ev.text);
+        else if (ev.type === 'result') log(ev.ok ? 'ok' : 'err', ev.ok ? '✔ AI の作業が終わりました（' + (ev.turns || '?') + ' 手）' : '✖ AI の作業が失敗しました');
+        else if (ev.type === 'done') {
+          es.close(); running = null; design = ev.design;
+          if (ev.result && ev.result.notes) log('t', '📝 ' + ev.result.notes);
+          if (ev.checks && ev.checks.length) ev.checks.forEach(function (c) { log(c.ok ? 'ok' : 'err', (c.ok ? '✔ ' : '✖ ') + c.panel + '：' + (c.reason || '')); });
+          if (ev.changed.length) log('muted', '変わったファイル：' + ev.changed.join('、'));
+          ev.drift.forEach(function (d) { log('err', '⚠ 設計からはみ出し：' + d.text); });
+          api('GET', '/api/state').then(function (s) { design = s.design; issues = s.lint; render(); });
+        }
+      };
+      es.onerror = function () { if (running) { es.close(); running = null; log('err', '接続が切れました。画面を再読み込みしてください。'); renderSide(); } };
+    }).catch(function (e) { log('err', '✖ ' + e.message); });
+  }
+  document.getElementById('buildAll').onclick = function () { if (confirm('構成図どおりに、アプリ全体を AI に作らせます。')) runAI({ mode: 'all' }); };
+  document.getElementById('checkAll').onclick = function () { runAI({ mode: 'check' }); };
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && running) { api('POST', '/api/run/' + running + '/stop'); log('muted', '止めています…'); } });
+
+  function fillHeader() { ['title', 'summary', 'stack'].forEach(function (k) { document.getElementById(k).value = design[k] || ''; }); }
+  api('GET', '/api/state').then(function (s) { design = s.design; issues = s.lint; fillHeader(); render(); var sv = document.getElementById('saved'); sv.textContent = 'フォルダ：' + s.project.split(/[\\/]/).pop(); sv.title = s.project; });
+})();
+</script>
+</body>
+</html>
