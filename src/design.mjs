@@ -149,6 +149,9 @@ export function buildPrompt(d, { mode, panelId, instruction = '' }) {
       '- つながりの約束（名前・形）を守る。相手の部品がまだなければ、約束どおりの形を前提に書く',
       '- 可能ならテストを書いて動かす');
   }
+  // 実測（docs/EVALUATION.md）で、確認のために起動したサーバが前景のまま戻らず、9回中3回止まった。
+  parts.push('', '## 動かして確かめるとき',
+    '- サーバなど終わらないプログラムを前景で起動しない。バックグラウンドで起動し、確かめ終わったら必ず止める（timeout などで時間を区切ってもよい）');
   parts.push('', RESULT_RULE);
   return parts.join('\n');
 }

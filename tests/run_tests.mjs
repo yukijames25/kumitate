@@ -41,6 +41,7 @@ console.log('2. Claude Code に渡す依頼文');
   check('結果の報告の形を指定する', /KUMITATE_RESULT/.test(p));
   const f = buildPrompt(EXAMPLE, { mode: 'fix', panelId: 'P1', instruction: '完了を灰色に' });
   check('直す指示を含む', /指示: 完了を灰色に/.test(f));
+  check('作る・直す依頼は、サーバを前景で起動しっぱなしにしないよう頼む', /前景で起動しない/.test(p) && /前景で起動しない/.test(f) && /前景で起動しない/.test(buildPrompt(EXAMPLE, { mode: 'all' })));
   const c = buildPrompt(EXAMPLE, { mode: 'check' });
   check('照らす依頼は「読むだけ」で、結果の報告を求めない', /読むだけ/.test(c) && /KUMITATE_CHECK/.test(c) && !/KUMITATE_RESULT/.test(c));
   const r = parseResult('作りました\nKUMITATE_RESULT {"files":["a.js"],"status":"done","notes":"ok"}\nKUMITATE_CHECK {"panel":"P1","ok":false,"reason":"x"}');
